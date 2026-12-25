@@ -1,0 +1,8 @@
+# Config Firebase locale (generata dal workflow in produzione, MAI committare)
+firebase-config.js
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

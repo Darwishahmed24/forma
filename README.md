@@ -1,0 +1,153 @@
+# FORMA 400
+
+App fitness single-page: generatore di schede, 400 esercizi con **foto e video reali**, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta e AI Coach. Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
+
+---
+
+## GUIDA COMPLETA DA ZERO (Firebase + GitHub Pages)
+
+Segui i passi in ordine, una volta sola. Tempo necessario: ~30 minuti.
+
+### FASE 1 — Crea il progetto Firebase (da zero)
+
+1. Vai su **https://console.firebase.google.com** e clicca **Aggiungi progetto** (Create project).
+2. Nome a piacere (es. `forma-400`), Google Analytics **pure disattivato** (non serve). Clicca **Crea progetto**.
+3. Una volta dentro, in alto a destra clicca l'icona **⚙ (Impostazioni progetto)** → sezione **General**.
+4. Nella sezione **Le tue app** clicca l'icona **</>** (Web) per registrare un'app web:
+   - Nome app: `FORMA 400` → **Registra app**.
+   - Ti viene mostrato un blocco `const firebaseConfig = { ... };` → **consiglialo: servirà alla FASE 3** (chiudi senza scaricare niente).
+
+### FASE 2 — Attiva i servizi Firebase
+
+Dalla Console del progetto (menu a sinistra):
+
+1. **Authentication → Per iniziare (Get started)**
+   - Tab **Sign-in method**: attiva **Email/Password** (clic → Abilita → Salva).
+   - Attiva anche **Google** (clic → Abilita → scegli l'email di supporto → Salva).
+2. **Authentication → Settings (scheda in alto) → Authorized domains → Aggiungi dominio**:
+   - aggiungi `TUOUTENTE.github.io` (il tuo nome utente GitHub, es. `darwishahmed24.github.io`).
+   - `localhost` è già presente: serve per le prove in locale.
+   - Questo passaggio serve per il **login con Google** dal sito pubblicato.
+3. **Firestore Database → Crea database (Get started)**
+   - Scegli la località più vicina (es. `eur3` / Europe) → modalità di sicurezza **Avvia in produzione** (va bene anche test, tanto sostituisci le regole al punto dopo).
+   - Appena creato, apri la scheda **Rules (Regole)**, **cancella tutto**, incolla il contenuto del file `firestore.rules` (in questo pacchetto) e clicca **Pubblica (Publish)**.
+
+### FASE 3 — Prepara il repository GitHub
+
+1. Crea il repository su https://github.com/new (es. `forma-400`), **pubblico**, senza README.
+2. Carica **tutti i file e le cartelle** di questo pacchetto con **Add file → Upload files** (trascina tutto), **TRANNE** la cartella nascosta `.github` (l'upload via web non la carica: si fa a mano al punto 3). Non caricare `firebase-config.js` se ce l'hai in locale (è in `.gitignore` comunque).
+3. Crea il workflow a mano (1 volta sola):
+   - **Add file → Create new file**.
+   - Nome esatto (digitandolo crea le cartelle): `.github/workflows/deploy-pages.yml`
+   - Contenuto: apri il file `.github/workflows/deploy-pages.yml` di questo pacchetto e **copia/incolla tutto**.
+   - **Commit changes**.
+4. Imposta il Secret con la configurazione Firebase:
+   - Vai su **Settings → Secrets and variables → Actions → New repository secret**.
+   - Name: `FIREBASE_CONFIG`
+   - Secret: **incolla l'intero oggetto `firebaseConfig`** copiato alla FASE 1 (dalla `{` alla `}`), es.:
+     ```
+     {
+       "apiKey": "AIza...",
+       "authDomain": "forma-400.firebaseapp.com",
+       "projectId": "forma-400",
+       "storageBucket": "forma-400.firebasestorage.app",
+       "messagingSenderId": "1234567890",
+       "appId": "1:1234567890:web:abcdef123456"
+     }
+     ```
+     (Se nel Secret incolli anche `const firebaseConfig = ...;` va comunque bene: il workflow tiene solo il contenuto tra `{` e `}`.)
+   - Se esisteva il vecchio Secret `FIREBASE_API_KEY`, puoi eliminarlo: non serve più.
+5. Attiva Pages con il workflow:
+   - **Settings → Pages → Build and deployment → Source: GitHub Actions** (NON "Deploy from a branch" — altrimenti `firebase-config.js` non viene mai generato!).
+6. Vai nella tab **Actions**: vedrai "Deploy to GitHub Pages" in esecuzione. Attendi la **spunta verde**.
+7. Il sito è online su `https://TUOUTENTE.github.io/forma-400/`. **Ricarica con Ctrl+F5**.
+
+### FASE 4 — Verifica finale
+
+Apri il sito e prova in ordine:
+1. **Registrazione**: Spazio Personale → Registrati → email + password (min 6 caratteri). Messaggio "Account pronto e sincronizzato sul cloud" = tutto OK.
+2. **Login con Google**: deve aprirsi il popup di Google. Se dice "dominio non autorizzato" → manca il punto 2 della FASE 2 (Authorized domains).
+3. **Persistenza**: esci, rientra da un altro browser/dispositivo → stessi dati.
+4. **Dieta con AI (Gemini)**: vedi sotto "AI Coach e API Gemini".
+
+---
+
+## AI Coach e API Gemini (rigeneratore dieta)
+
+L'AI (chat + **rigeneratore dieta con Gemini**) usa la **chiave personale di ogni utente**:
+
+1. Crea la tua chiave gratuita su **https://aistudio.google.com** (Get API key).
+2. Nell'app: **Spazio Personale → registrati/accedi → Sezione 9 (AI Coach) → pulsante "Registra API Gemini"** → incolla la chiave.
+3. Da quel momento la chiave è salvata nel **tuo profilo cloud** e funziona su ogni dispositivo, anche nel **"Rigenera dieta con AI"** della Sezione dieta (senza chiave l'app genera comunque un menu dal database locale).
+4. Verifica: dopo averla salvata appare "🟢 Gemini Personale Attiva". Se il rigeneratore dieta risponde "⚠️ Fallback su database locale", la chiave non è valida o è scaduta: rigenerala su AI Studio e aggiornala.
+
+> Nota privacy: la chiave Gemini di ciascun utente resta nel suo documento Firestore privato (`users/{uid}`, invisibile agli altri). Il proprietario del sito **non** deve mettere la propria chiave nel codice: con un sito pubblico brucerebbe la quota e resterebbe esposta.
+
+## Sviluppo locale
+
+```bash
+cp firebase-config.example.js firebase-config.js
+# incolla il tuo oggetto firebaseConfig dentro firebase-config.js
+
+python3 -m http.server 8000   # oppure: npx serve .
+# apri http://localhost:8000  (NON aprire index.html con doppio click)
+```
+
+`localhost` è già un dominio autorizzato in Firebase, quindi in locale funzionano registrazione e login Google.
+
+## Struttura del progetto
+
+```
+├── index.html                  # Solo markup (UI)
+├── style.css                   # Tutti gli stili (tema chiaro/scuro)
+├── exercises.js                # Database dei 400 esercizi (solo dati → window.FORMA_DB)
+├── media.js                    # Mappa esercizi → foto reali locali + link video YouTube
+├── main.js                     # Tutta la logica + Firebase Cloud Sync
+├── img/ex/                     # 107 FOTO REALI degli esercizi (verificate una a una)
+├── img/CREDITS-FOTO.txt        # Crediti fonti foto
+├── firestore.rules             # Regole di sicurezza Firestore (da incollare in FASE 2)
+├── firebase-config.example.js  # Modello per la config locale (da copiare)
+├── firebase-config.js          # NON esiste nel repo: generato dal deploy
+├── .github/workflows/deploy-pages.yml  # Deploy automatico su GitHub Pages
+└── .gitignore
+```
+
+## Come funziona la configurazione Firebase (importante)
+
+La configurazione Firebase **non è scritta da nessuna parte nel repository**:
+
+- **Produzione (GitHub Pages)**: il workflow `deploy-pages.yml` genera `firebase-config.js` al volo usando il Secret **`FIREBASE_CONFIG`** (l'oggetto completo: apiKey, authDomain, projectId, appId...) e lo pubblica insieme al sito. Il file non viene mai committato.
+- **Sviluppo locale**: copia `firebase-config.example.js` in `firebase-config.js`, incolla la tua configurazione (`.gitignore` lo esclude dal commit).
+- **Senza configurazione** l'app funziona in modalità ospite (niente salvataggio); alla registrazione appare un messaggio che spiega esattamente cosa manca.
+- Il workflow **fallisce di proposito** (build rossa) se il Secret manca o se trova una chiave hardcoded nel codice: così una API key non può finire online per sbaglio.
+
+## Privacy e multi-utente
+
+FORMA 400 è pensato per essere usato da chiunque (in futuro anche con abbonamenti):
+
+- **Nessun dato utente nel browser**: schede, pesate, storico, dieta e chat vivono solo su Firestore in `users/{uid}`, caricati al login e risincronizzati a ogni modifica (debounce ~12s). Ogni dispositivo ritrova gli stessi dati.
+- **Isolamento totale**: le regole `firestore.rules` garantiscono che un utente può leggere/scrivere **solo il proprio** documento.
+- **Nessun tracker, nessuna pubblicità, nessuna analisi**: Google Analytics resta disattivato; nessun servizio di terze parti oltre a Firebase (autenticazione/dati) e, per chi la attiva, Gemini.
+- **API key mai nel codice**: la configurazione Firebase vive solo nel Secret GitHub; la chiave Gemini di ogni utente vive solo nel suo profilo privato.
+- La sessione di login (il "ricordami") è gestita da Firebase Auth nel browser: è l'unica cosa che resta in locale, e non contiene dati.
+- I vecchi dati salvati nel browser dalle versioni precedenti vengono migrati automaticamente sul cloud al primo login e poi rimossi.
+- Le foto degli esercizi sono **file locali** del sito (nessuna CDN esterna che può sparire) con crediti in `img/CREDITS-FOTO.txt`.
+
+## Risoluzione problemi (messaggi dell'app → causa → cura)
+
+| Messaggio / sintomo | Causa | Cura |
+|---|---|---|
+| "Sync cloud non configurata…" alla registrazione | `firebase-config.js` non caricato su quell'indirizzo | Se sei **in locale**: crea `firebase-config.js` (vedi Sviluppo locale) e usa un server locale. Se sei **sul sito pubblicato**: FASE 3 punti 3-5 (workflow, Secret `FIREBASE_CONFIG`, Pages → GitHub Actions) |
+| "Config Firebase non valida: controlla il Secret FIREBASE_CONFIG" | apiKey/appId errati nel Secret | Ricopia l'oggetto firebaseConfig dalla Console (FASE 1 punto 4) e aggiorna il Secret |
+| "Firebase Authentication non ha il provider Email/Password attivo" | Provider non attivato | FASE 2 punto 1 |
+| "Questa email/username è già registrata" | Account esistente | Passa alla scheda "Accedi" |
+| "Questo dominio non è autorizzato" (login Google) | Dominio mancante in Firebase | FASE 2 punto 2: aggiungi `TUOUTENTE.github.io` |
+| "⛔ Firestore rifiuta la scrittura/lettura" | Regole non pubblicate | FASE 2 punto 3: incolla `firestore.rules` → Pubblica |
+| Foto degli esercizi non visibili | Cartella `img/ex` non caricata su GitHub | Ricarica la cartella `img/` completa con Upload files |
+| Actions rossa "Secret FIREBASE_CONFIG non impostato" | Secret mancante/vuoto | FASE 3 punto 4 |
+| Actions rossa "Trovata una chiave API hardcoded" | Qualcuno ha committato una chiave nel codice | Rimuovila, ruotala su Google Cloud, usa il Secret |
+| "⚠️ Fallback su database locale" (dieta AI) | Chiave Gemini assente/scaduta | Sezione 9 → Registra API Gemini |
+
+## Deploy dopo ogni modifica
+
+Ogni volta che carichi o modifichi file su GitHub (branch `main`), il workflow riparte da solo: attendi la spunta verde in **Actions** e ricarica il sito con **Ctrl+F5**.
