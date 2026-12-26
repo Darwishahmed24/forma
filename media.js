@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  var CART = ['ex/', 'img/ex/', ''];
+  var CART = ['ex/', ''];
   var idx = 0;             // posizione corrente in CART
   var GENERIC = 'generic-1.jpg';
 
