@@ -2483,8 +2483,17 @@ window.addEventListener('pagehide', () => { window.FormaCloud.flushSave(); });
    l'ultima versione dal cloud (eventuali modifiche fatte da un altro device) */
 window.syncActiveUserFromCloud = async function() {
   if (!currentUid || !window.FormaCloud) return;
+  // Prima scarica sul cloud le modifiche locali ancora in coda (l'autosave
+  // attende fino a 12s): senza questo passo la copia letta qui sotto è
+  // VECCHIA e sovrascrive le modifiche fatte da pochi secondi — era il bug
+  // per cui la API Gemini appena registrata "si toglieva nello stesso istante".
+  try { await window.FormaCloud.flushSave(); } catch (e) { /* prossegue comunque */ }
   const cloudRec = await window.FormaCloud.loadUserByUid(currentUid);
-  if (cloudRec && cloudRec.data && JSON.stringify(cloudRec.data) !== JSON.stringify(cloudData || currentPayload())) {
+  const localPayload = currentPayload();
+  if (cloudRec && cloudRec.data && JSON.stringify(cloudRec.data) !== JSON.stringify(cloudData || localPayload)) {
+    // Protezione anti-cancellazione: se nel cloud la chiave Gemini manca ma
+    // qui è appena stata impostata, non farla sparire con la copia vecchia.
+    if (!cloudRec.data.geminiKey && localPayload.geminiKey) cloudRec.data.geminiKey = localPayload.geminiKey;
     cloudData = cloudRec.data;
     if (cloudRec.username) currentUser = cloudRec.username;
     if (cloudRec.email) cloudEmail = cloudRec.email;
