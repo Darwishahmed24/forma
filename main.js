@@ -210,6 +210,7 @@ function updateAuthUI(){
     lockBox.style.display = 'grid';
     areaBox.style.display = 'none';
   }
+  if(typeof updateGoogleBtn === 'function') updateGoogleBtn();
 }
 
 let authMode = 'login';
@@ -1023,7 +1024,7 @@ async function testGeminiApiKey(apiKey){
       addChatMsg(
         `⚠️ Chiave salvata, ma il browser ha bloccato la richiesta perché stai aprendo il file con file://.\n` +
         `👉 Soluzione rapida: apri la cartella con VS Code ("Open with Live Server") oppure esegui nel terminale:\n` +
-        `python -m http.server 8000\ne apri http://localhost:8000/index.html`,
+        `python -m http.server 8000\ne apri http://localhost:8000/forma_400_ai_v15.html`,
         'bot'
       );
     } else {
@@ -1236,7 +1237,7 @@ Profilo Utente (${currentUser}): Obiettivo=${GN[st.goal]}, Livello=${LV[st.maxLv
   }catch(err){
     const isFileProto = location.protocol === 'file:';
     const extraHint = isFileProto
-      ? '\n💡 Soluzione: il file è aperto con file:// e il browser blocca le chiamate API esterne. Avvia un server locale nella cartella del file (es. `python -m http.server 8000` oppure Live Server di VS Code) e aprilo su http://localhost:8000/index.html.'
+      ? '\n💡 Soluzione: il file è aperto con file:// e il browser blocca le chiamate API esterne. Avvia un server locale nella cartella del file (es. `python -m http.server 8000` oppure Live Server di VS Code) e aprilo su http://localhost:8000/forma_400_ai_v15.html.'
       : '\n💡 Verifica che la chiave su Google AI Studio non abbia restrizioni HTTP referrer incompatibili e che AdBlocker/VPN non blocchino generativelanguage.googleapis.com.';
     const fallbackReply = `⚠️ Errore con la tua API Key Gemini (${err.message}).${extraHint}\n\n--- Risposta Base ---\n` + runBasicPublicBot(txt);
     thinkingMsg.textContent = fallbackReply;
@@ -1721,11 +1722,13 @@ $('#auth-google')?.addEventListener('click', async () => {
   }
 });
 
-// Nasconde il bottone Google quando il cloud non è configurato (modalità ospite)
-(function(){
+// Mostra il bottone Google solo quando il cloud è configurato.
+// NB: va chiamata DOPO che window.FormaCloud esiste (la chiamavamo
+// prima della sua definizione e il bottone restava nascosto per sempre).
+function updateGoogleBtn(){
   const wrap = $('#auth-google-wrap');
-  if(wrap && !(window.FormaCloud && window.FormaCloud.available())) wrap.style.display = 'none';
-})();
+  if(wrap) wrap.style.display = (window.FormaCloud && window.FormaCloud.available()) ? '' : 'none';
+}
 
 updateAuthUI();
 
@@ -2466,6 +2469,9 @@ window.FormaCloud = {
     }
   }
 };
+
+// Ora che FormaCloud esiste, mostra il bottone Google se il cloud è pronto
+updateGoogleBtn();
 
 // Scarica i dati pendenti quando la pagina viene chiusa/nascosta
 document.addEventListener('visibilitychange', () => {
