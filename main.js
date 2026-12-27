@@ -46,7 +46,7 @@ const GN={
 const LVN={
   1:'Principiante (Base)',
   2:'Intermedio (Fino a lv. 2)',
-  3:'Avanzato (Tutti i 350)'
+  3:'Avanzato (Tutti)'
 };
 
 
