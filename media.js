@@ -1,18 +1,21 @@
 /* ============================================================
-   FORMA 400 - media.js  (v2: UNA FOTO DEDICATA PER OGNI ESERCIZIO)
+   FORMA 400 - media.js  (v3: UNA FOTO DEDICATA PER OGNI ESERCIZIO)
    Ogni esercizio (400 in totale) ha la SUA foto, mai condivisa con
-   altri esercizi: il file è img/ex/eNNN.jpg dove NNN = numero
+   altri esercizi: il file è ex/eNNN.jpg dove NNN = numero
    dell'esercizio (001-400, lo stesso ordine del database).
-   - photo(ex): foto dell'esercizio; se manca il file, l'evento
-     "error" gestito qui sotto passa alla radice e infine al
-     segnaposto SVG "FORMA 400" (mai l'icona "immagine rotta").
+   - photo(ex): restituisce SEMPRE il percorso canonico della foto
+     (nessuno stato globale: la presenza o assenza della foto di un
+     esercizio non influenza gli altri).
+   - Se il file manca in ex/, l'evento "error" gestito qui sotto
+     prova la radice del sito e infine il segnaposto SVG
+     "FORMA 400" (mai l'icona "immagine rotta").
    - videoUrl(name): ricerca video di esecuzione su YouTube.
    NB: index.html carica questo file PRIMA di main.js.
    ============================================================ */
 (function (global) {
   'use strict';
 
-  var CART = ['ex/', ''];   // cartella "ex" nella radice del sito, poi radice
+  var CANON = 'ex/';          // cartella delle foto nella radice del sito
   var GENERIC = 'generic-1.jpg';
 
   /* Segnaposto SVG incorporato: funziona sempre. */
@@ -30,10 +33,11 @@
 
   function photo(ex) {
     // Ogni esercizio ha la sua foto: e001.jpg, e002.jpg, ... e400.jpg
+    // Nessuno stato condiviso: ogni immagine parte dal percorso canonico.
     if (ex && typeof ex.i === 'number' && ex.i >= 0 && ex.i < 400) {
-      return CART[idx] + 'e' + String(ex.i + 1).padStart(3, '0') + '.jpg';
+      return CANON + 'e' + String(ex.i + 1).padStart(3, '0') + '.jpg';
     }
-    return CART[idx] + GENERIC;
+    return CANON + GENERIC;
   }
 
   function videoUrl(name) {
@@ -41,27 +45,23 @@
     return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(n + ' esercizio tecnica');
   }
 
-  var idx = 0;
-
-  /* Motore di recupero: per OGNI immagine del sito prova le cartelle
-     di CART in sequenza; l'evento "error" sulle immagini non risale
-     alla pagina, ma la fase di cattura su window lo vede comunque. */
+  /* Motore di recupero: per OGNI immagine che fallisce prova in sequenza
+     1) la radice del sito (foto caricate senza cartella) e 2) il segnaposto.
+     L'evento "error" sulle immagini non risale alla pagina, ma la fase di
+     cattura su window lo vede comunque. */
   global.addEventListener('error', function (ev) {
     var el = ev.target;
     if (!el || el.tagName !== 'IMG') return;
     var src = el.getAttribute('src') || '';
     if (!src || src.indexOf('data:') === 0) return;
-    var name = null, used = -1;
-    for (var i = 0; i < CART.length; i++) {
-      if (CART[i] && src.indexOf(CART[i]) === 0) { name = src.slice(CART[i].length); used = i; break; }
-    }
-    if (name === null) { name = src; used = CART.length - 1; }
     try { ev.stopPropagation(); } catch (e) { /* ignora */ }
-    if (used < CART.length - 1) {
-      if (used + 1 > idx) idx = used + 1;   // le prossime foto partono dalla cartella giusta
-      el.src = CART[used + 1] + name;
+    if (src.indexOf(CANON) === 0) {
+      // manca in ex/: prova nella radice del sito
+      el.src = src.slice(CANON.length);
+    } else if (src === CANON + GENERIC) {
+      el.src = PLACEHOLDER;               // nemmeno il generico: segnaposto
     } else {
-      el.src = PLACEHOLDER;                 // foto assente ovunque: segnaposto
+      el.src = PLACEHOLDER;               // foto assente ovunque: segnaposto
     }
   }, true);
 
