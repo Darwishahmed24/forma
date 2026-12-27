@@ -34,14 +34,14 @@
 <div class="hero">
   <div class="w">
     <div>
-      <h1>400 esercizi, palestra, calisthenics, CrossFit ed AI Coach.</h1>
+      <h1><span class="exn">400</span> esercizi, palestra, calisthenics, CrossFit ed AI Coach.</h1>
       <p class="lead">Genera schede su misura per palestra, casa o calisthenics (skills, isometrie, corpo libero). Calcola fabbisogno calorico, idratazione giornaliera, cardio target e massimali. Crea il tuo piano alimentare.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px">
         <a class="btn" href="#crea">⚡ Genera la scheda</a>
-        <a class="btn o" href="#esercizi">📖 Esplora 400 esercizi</a>
+        <a class="btn o" href="#esercizi">📖 Esplora <span class="exn">400</span> esercizi</a>
       </div>
       <div class="hero-stats">
-        <div><b>400</b><span>Esercizi con foto e video reali</span></div>
+        <div><b class="exn">400</b><span>Esercizi con foto e video reali</span></div>
         <div><b>AI Coach</b><span>Personal Trainer integrato</span></div>
       </div>
     </div>
@@ -81,17 +81,17 @@
 <!-- SEZIONE 2: LIBRERIA 100 ESERCIZI -->
 <section id="esercizi">
   <div class="w">
-    <h2>2. Libreria da 400 esercizi</h2>
+    <h2>2. Libreria da <span class="exn">400</span> esercizi</h2>
     <p class="mu">Include pesi, macchine, kettlebell, corpo libero e calisthenics avanzato (muscle-up, front lever, planche, handstand, pistol squat, L-sit, dragon flag).</p>
     <div class="fl">
       <div class="fl-top">
-        <input id="q" type="search" placeholder="🔍 Cerca tra 400 esercizi (es. crossfit, thruster, clean, muscle up, planche...)" aria-label="Cerca">
+        <input id="q" type="search" placeholder="🔍 Cerca tra gli esercizi (es. crossfit, thruster, clean, muscle up, planche...)" aria-label="Cerca">
         <button class="chip" id="cf-filter">🔥 CrossFit (<span id="cf-cnt">50</span>)</button>
         <button class="chip" id="fav-filter">♥ Preferiti (<span id="fav-cnt">0</span>)</button>
         <button class="chip" id="reset-filters">Azzera filtri</button>
       </div>
       <div class="fl-top">
-        <input id="custom-q" type="text" placeholder="✨ Esercizio personalizzato non presente nei 400? Scrivi il nome (es. Zercher carry) e lo crea l'AI con foto" aria-label="Esercizio personalizzato">
+        <input id="custom-q" type="text" placeholder="✨ Esercizio personalizzato non presente in libreria? Scrivi il nome (es. Zercher carry) e lo crea l'AI con foto" aria-label="Esercizio personalizzato">
         <button class="btn" id="custom-add" style="white-space:nowrap">✨ Crea con AI</button>
       </div>
       <div class="fl-row"><span class="fl-lbl">Gruppo</span><div class="chips" id="fg"></div></div>
@@ -272,7 +272,7 @@
     <div id="personal-lock" class="auth-gate" style="display:none">
       <div style="font-size:42px">🔐</div>
       <h3>Area Personale Protetta</h3>
-      <p class="mu" style="max-width:34em;margin:0">L'interfaccia pubblica consente di esplorare i 400 esercizi e usare i calcolatori. I tuoi dati vivono sul <b>cloud</b>: accedi con email/password o Google da qualsiasi dispositivo e ritrovi <b>pesate</b>, <b>misurazioni</b> e <b>storico progressi</b> sempre aggiornati. Senza account le modifiche non vengono salvate.</p>
+      <p class="mu" style="max-width:34em;margin:0">L'interfaccia pubblica consente di esplorare i <span class="exn">400</span> esercizi e usare i calcolatori. I tuoi dati vivono sul <b>cloud</b>: accedi con email/password o Google da qualsiasi dispositivo e ritrovi <b>pesate</b>, <b>misurazioni</b> e <b>storico progressi</b> sempre aggiornati. Senza account le modifiche non vengono salvate.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
         <button class="btn" id="gate-login-btn">🔑 Accedi con credenziali</button>
         <button class="btn o" id="gate-reg-btn" style="color:var(--pri)">✨ Crea nuovo profilo</button>

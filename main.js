@@ -236,6 +236,15 @@ function updateBadges(){
   const totEx=st.plan.reduce((a,d)=>a+d.x.length,0);
   $('#nav-badge').textContent=totEx?`(${totEx})`:'';
   $('#fav-cnt').textContent=st.favs.length;
+  updateExCount();
+}
+/* Contatore esercizi REALE (400 di base + quelli creati con l'AI): aggiorna ogni riferimento visibile */
+function updateExCount(){
+  const n=EX.length;
+  document.querySelectorAll('.exn').forEach(el=>el.textContent=n);
+  const ec=$('#ex-count'); if(ec) ec.textContent=n+' ESERCIZI';
+  const q=$('#q'); if(q) q.placeholder='🔍 Cerca tra '+n+' esercizi (es. crossfit, thruster, clean, muscle up, planche...)';
+  const cq=$('#custom-q'); if(cq) cq.placeholder='✨ Esercizio non presente tra i '+n+' della libreria? Scrivi il nome (es. Zercher carry) e lo crea l\'AI con foto';
 }
 
 const toast=m=>{
@@ -378,6 +387,7 @@ function plan(){
         <ul>
           ${d.x.map((r,k)=>{
             const e=EX[r.i];
+            const rec=rmRec(r.i);
             const prevLinked = k>0 && d.x[k-1].ss;
             return `<li class="it${r.done?' done':''}${prevLinked?' ss-linked':''}">
               <div class="th ph" data-open="${e.i}" title="Vedi esecuzione"><img loading="lazy" src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
@@ -394,8 +404,8 @@ function plan(){
               </div>
               <div class="ed">
                 <label>Serie<input type="number" min="1" max="12" value="${r.s}" data-f="s" data-r="${k}"></label>
-                <label>Ripetizioni / Sec<input value="${esc(r.r)}" data-f="r" data-r="${k}"></label>
-                <label>Carico (kg)<input type="number" min="0" step="0.5" placeholder="CL" value="${esc(r.w||'')}" data-f="w" data-r="${k}"></label>
+                ${r.setsView?'':`<label>Ripetizioni / Sec<input value="${esc(r.r)}" data-f="r" data-r="${k}"></label>
+                <label>Carico (kg)<input type="number" min="0" step="0.5" placeholder="CL" value="${esc(r.w||'')}" data-f="w" data-r="${k}"></label>`}
                 <label>Recupero (s)
                   <div style="display:flex;gap:4px">
                     <input type="number" min="0" step="15" value="${r.t}" data-f="t" data-r="${k}" style="width:64px">
@@ -403,6 +413,15 @@ function plan(){
                   </div>
                 </label>
                 <label style="flex:1;min-width:130px">Note<input class="note-in" placeholder="Es. fermo 2s, RIR 2..." value="${esc(r.nt||'')}" data-f="nt" data-r="${k}"></label>
+                <label title="Massimale di riferimento dell'esercizio">1RM (registro)
+                  <div class="irm-box">
+                    <input type="number" min="0" step="0.5" placeholder="kg" value="${rec?esc(rec.w):''}" data-irm-w style="width:58px">
+                    <span class="irm-x">×</span>
+                    <input type="number" min="0" placeholder="rep" value="${rec?esc(rec.r):''}" data-irm-r style="width:46px">
+                    <button class="irm-btn" data-irmsave="${k}" title="Salva/aggiorna il massimale nel registro">💾</button>
+                    ${rec?`<b class="irm-badge" title="1RM stimato (${rec.w} kg × ${rec.r})">${rec.rm} kg</b>`:''}
+                  </div>
+                </label>
               </div>
               ${setsTableHTML(r,k,e)}
             </li>`;
@@ -799,11 +818,16 @@ $('#t-stop').onclick=()=>{clearInterval(timerInt);$('#timer-box').classList.remo
 
 /* Copia & Export/Import JSON */
 function copyPlan(){
-  const tx='SCHEDA ALLENAMENTO FORMA 400\n============================\n\n'+st.plan.map(p=>
+  const tx='SCHEDA ALLENAMENTO FORMA\n============================\n\n'+st.plan.map(p=>
     p.n.toUpperCase()+'\n'+p.x.map(r=>{
-      const w=r.w?` @ ${r.w}kg`:'';
+      const rows=(r.sets||[]).filter(sv=>+sv.w>0||+sv.reps>0);
       const nt=r.nt?` (${r.nt})`:'';
       const ss=r.ss?' [SUPERSET]':'';
+      if(rows.length){
+        const det=rows.map((sv,j)=>`   ${j+1}ª serie: ${sv.w?(+sv.w)+' kg':'—'} × ${sv.reps||'—'}`).join('\n');
+        return `• ${EX[r.i].n}: ${r.s} x ${r.r}${ss}${nt}\n${det}`;
+      }
+      const w=r.w?` @ ${r.w}kg`:'';
       return `• ${EX[r.i].n}: ${r.s} x ${r.r}${w} | rec. ${r.t}s${ss}${nt}`;
     }).join('\n')
   ).join('\n\n');
@@ -818,7 +842,7 @@ function fallbackCopy(tx){
 }
 function exportJSON(){
   const blob=new Blob([JSON.stringify({version:4,plan:st.plan,favs:st.favs,history:st.history},null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scheda-forma-350.json';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scheda-forma.json';a.click();
   toast('File JSON scaricato!');
 }
 
@@ -949,7 +973,7 @@ async function genAlternativeAI(){
   const cfgSummary=`Obiettivo=${GN[st.goal]}, Livello=${LVN[st.maxLv]}, Giorni=${st.nd}, Split=${st.split}, Attrezzi=${Object.keys(EQ).filter(e=>st.eq[e]).map(e=>EQ[e]).join(', ')}`+
     (st.ail?`, Malsseri attivi=${Object.keys(st.ail).filter(k=>st.ail[k]).map(k=>AIL[k].label).join('; ')||'nessuno'}`:'');
   const current=st.plan.length?st.plan.map(d=>d.n+': '+d.x.map(r=>EX[r.i]?EX[r.i].n:'?').join(', ')).join(' | '):'nessuna';
-  const list=EX.filter(e=>e.i<400).map(e=>e.i+':'+e.n).join('\n');
+  const list=EX.map(e=>e.i+':'+e.n).join('\n');
   const prompt=`Sei un personal trainer esperto. Crea una scheda ALTERNATIVA rispetto alla scheda attuale dell'utente, usando SOLO esercizi dell'elenco.
 Config: ${cfgSummary}.
 Scheda attuale: ${current}.
@@ -963,7 +987,7 @@ Regole: esattamente ${st.nd} giorni, 4-6 esercizi per giorno, id SOLO dall'elenc
     if(!data||!Array.isArray(data.giorni)||!data.giorni.length)throw new Error('JSON non valido');
     const newPlan=data.giorni.map(d=>({
       n:String(d.n||'Giorno').slice(0,40),
-      x:(Array.isArray(d.x)?d.x:[]).filter(rx=>EX[+rx.i]&&+rx.i<400).map(rx=>({
+      x:(Array.isArray(d.x)?d.x:[]).filter(rx=>EX[+rx.i]).map(rx=>({
         i:+rx.i,s:Math.min(12,Math.max(1,+rx.s||3)),r:String(rx.r||'8-12').slice(0,20),
         t:Math.min(300,Math.max(15,+rx.t||60)),w:'',nt:'',done:false,ss:false
       }))
@@ -1015,7 +1039,7 @@ async function addCustomExercise(name){
     return;
   }
   toast('⏳ Gemini sta creando "'+name+'"...');
-  const prompt=`Sei un personal trainer esperto. L'utente vuole aggiungere l'esercizio "${name}" alla sua libreria, ma NON è tra i 400 disponibili.
+  const prompt=`Sei un personal trainer esperto. L'utente vuole aggiungere l'esercizio "${name}" alla sua libreria, ma NON è tra gli esercizi attualmente disponibili (la libreria cresce con gli esercizi aggiunti dall'utente).
 Rispondi SOLO con JSON valido, nessun testo extra:
 {"nome":"Nome esercizio in italiano (con termine EN tra parentesi se utile)","nome_en":"English exercise name","gruppo":"uno tra Petto|Schiena|Spalle|Braccia|Gambe|Core","attrezzo":"uno tra cl|sb|mn|bl|kb|cb","muscoli":["1-3 chiavi tra pe,sc,sp,bi,tr,av,ad,gl,qu,fe,po,trp,lo"],"livello":1|2|3,"descrizione":"esecuzione passo-passo dettagliata in italiano (2-3 frasi)","tips":"consiglio pratico del coach in italiano","errore":"errore comune da evitare in italiano","foto_query":"simple english search query to find a photo of this exercise on the web"}
 Se il nome non è un esercizio reale usa comunque il campo più plausibile e metti in foto_query una query utile.`;
@@ -1101,13 +1125,22 @@ document.addEventListener('click',ev=>{
     const cur=st.plan[st.day];
     if(!cur || !cur.x.length) return toast('Aggiungi almeno un esercizio prima di salvare!');
     const sets = cur.x.reduce((a,r)=>a+(+r.s||0),0);
-    const vol = Math.round(cur.x.reduce((a,r)=>a+(+r.s||0)*(parseFloat(r.r)||10)*(+r.w||0),0));
-    // Auto-registrazione record massimali (carichi PIÙ ALTLI del registro)
+    const vol = Math.round(cur.x.reduce((a,r)=>{
+      const rows=(r.sets||[]).filter(sv=>+sv.w>0&&+sv.reps>0);
+      if(rows.length)return a+rows.reduce((b,sv)=>b+(+sv.w)*(+sv.reps),0);
+      return a+(+r.s||0)*(parseFloat(r.r)||10)*(+r.w||0);
+    },0));
+    // Auto-registrazione record massimali (carichi PIÙ ALTI del registro)
     let newPR=0;
     cur.x.forEach(r=>{
-      const repsM=String(r.r||'').match(/^\s*(\d+)/);
-      if(+r.w>0 && repsM && !isIso(EX[r.i]) && !/\bs\b|sec|hold/i.test(r.r)){
-        if(recordRM(r.i,+r.w,+repsM[1]))newPR++;
+      if(!EX[r.i]||isIso(EX[r.i])||/\bs\b|sec|hold/i.test(r.r||''))return;
+      const rows=(r.sets||[]).filter(sv=>+sv.w>0&&+sv.reps>0);
+      if(rows.length){
+        const best=rows.reduce((m,s)=>+s.w>+m.w?s:m,rows[0]);
+        if(recordRM(r.i,+best.w,+best.reps))newPR++;
+      }else{
+        const repsM=String(r.r||'').match(/^\s*(\d+)/);
+        if(+r.w>0&&repsM&&recordRM(r.i,+r.w,+repsM[1]))newPR++;
       }
     });
     if(newPR&&typeof calc1RM==='function')calc1RM();
@@ -1128,6 +1161,14 @@ document.addEventListener('click',ev=>{
     save();plan();
   }
   else if(x=g('[data-ail]')){const k=x.dataset.ail;st.ail=st.ail||{};st.ail[k]=st.ail[k]?0:1;st.limit=24;save();cfg();lib()}
+  else if(x=g('[data-irmsave]')){
+    const k=+x.dataset.irmsave, li=x.closest('li.it'), r=st.plan[st.day].x[k];
+    const w=+li.querySelector('[data-irm-w]').value||0, rp=+li.querySelector('[data-irm-r]').value||0;
+    if(w<=0||rp<=0)return toast('Inserisci carico (kg) e ripetizioni del massimale');
+    if(recordRM(r.i,w,rp))toast('🏋️ 1RM salvato per "'+EX[r.i].n+'": '+st.rmRecords[r.i].rm+' kg');
+    else toast('Registro invariato: esiste già un massimale più alto ('+(st.rmRecords[r.i]?st.rmRecords[r.i].rm:'—')+' kg)');
+    save();if(typeof calc1RM==='function')calc1RM();plan();
+  }
   else if(x=g('[data-rm-save]')){
     const i=+x.dataset.rmSave,w=+$('#mrm-w').value||0,rps=+$('#mrm-r').value||0;
     if(w<=0||rps<=0)return toast('Inserisci carico e ripetizioni');
@@ -1385,7 +1426,7 @@ function findBestExercise(query){
     tokens.forEach(t => { if(name.includes(t)){ score += t.length; hits++; } });
     // esige che almeno META' dei termini cercati compaia nel nome: una sola
     // parola generica (es. "inverso") non deve più dirottare su un altro esercizio
-    if(hits < Math.ceil(tokens.length / 2)) score = 0;
+    if(hits < Math.max(2, Math.ceil(tokens.length / 2))) score = 0;
     if(score > bestScore){ bestScore = score; best = e; }
   });
   return bestScore >= 4 ? best : null;
@@ -1444,7 +1485,7 @@ function runBasicPublicBot(rawQ){
       const matchedGrp = GRP.find(g => q.includes(g.toLowerCase()));
       if(matchedGrp){
         const sample = EX.filter(e => e.g === matchedGrp).slice(0, 4).map(e => `• ${e.n}`).join('\n');
-        baseAnswer = `💪 Alcuni esercizi generali per ${matchedGrp}:\n${sample}\n\nConsulta la Sezione 2 per vedere tutti i 400 esercizi.`;
+        baseAnswer = `💪 Alcuni esercizi generali per ${matchedGrp}:\n${sample}\n\nConsulta la Sezione 2 per vedere tutti i ${EX.length} esercizi.`;
       } else {
         baseAnswer = `ℹ️ Risposta automatica FORMA 400:\n` +
           `Posso fornirti informazioni molto generiche su esercizi (es. squat, panca, trazioni, verticale), progressioni di base, riposo, calorie e idratazione.`;
