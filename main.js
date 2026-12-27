@@ -81,6 +81,7 @@ const defaultState = () => ({
   eq:{cl:1,sb:1,mn:1,bl:1,kb:1,cb:1},
   day:0, plan:[], favs:[], q:'', g:'Tutti', e:'Tutti', lv:0, onlyFav:false, onlyCF:false, limit:24,
   theme:'auto', history:[], chatHistory:[], weights:[], wFreq:7, geminiKey:'', dietPrefs:null, dietPlan:null,
+  ail:{gk:0,sc:0,sp:0,po:0}, rmRecords:{}, customEx:[],
   bodyProfile: { sex:'m', age:28, w:75, h:178, act:1.55, calGoal:'bulk', watMin:60, watClim:'0', crdSteps:7000, crdGoal:'definizione', rmW:60, rmR:8 }
 });
 
@@ -99,11 +100,15 @@ function loadUserState(){
       chatHistory:Array.isArray(s.chatHistory)?s.chatHistory:[], weights:Array.isArray(s.weights)?s.weights:[], wFreq:Number(s.wFreq)||7,
       geminiKey:typeof s.geminiKey==='string'?s.geminiKey:'',
       dietPrefs:s.dietPrefs||null, dietPlan:s.dietPlan||null,
+      ail:(s.ail&&typeof s.ail==='object')?s.ail:{gk:0,sc:0,sp:0,po:0},
+      rmRecords:(s.rmRecords&&typeof s.rmRecords==='object')?s.rmRecords:{},
+      customEx:Array.isArray(s.customEx)?s.customEx:[],
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
   if(st.theme!=='auto') document.documentElement.setAttribute('data-theme',st.theme);
   else document.documentElement.removeAttribute('data-theme');
+  mergeCustom();
 }
 
 function applyProfileInputs(){
@@ -257,10 +262,12 @@ function cfg(){
   $('#cd').innerHTML=[2,3,4,5,6].map(n=>chip(`data-nd="${n}"`,n+' giorni',st.nd==n)).join('');
   $('#csplit').innerHTML=Object.keys(SPLITS).map(k=>chip(`data-split="${k}"`,SPLITS[k],st.split==k)).join('');
   $('#ce').innerHTML=Object.keys(EQ).map(e=>chip(`data-eq="${e}"`,EQ[e],st.eq[e])).join('');
+  if($('#ca')) $('#ca').innerHTML=Object.keys(AIL).map(k=>chip(`data-ail="${k}"`,AIL[k].label,st.ail&&st.ail[k])).join('');
 
   $('#fg').innerHTML=['Tutti',...GRP].map(g=>chip(`data-k="g" data-v="${g}"`,g,st.g==g)).join('');
   $('#fe').innerHTML=['Tutti',...Object.keys(EQ)].map(e=>chip(`data-k="e" data-v="${e}"`,e=='Tutti'?'Tutti':EQ[e],st.e==e)).join('');
   $('#fv').innerHTML=[0,1,2,3].map(l=>chip(`data-k="lv" data-v="${l}"`,l?LV[l]:'Ogni livello',st.lv==l)).join('');
+  $('#fml').innerHTML=Object.keys(AIL).map(k=>chip(`data-ail="${k}"`,AIL[k].label,st.ail&&st.ail[k])).join('');
   $('#fav-filter').classList.toggle('fav-on',st.onlyFav);
   if($('#cf-filter')) $('#cf-filter').classList.toggle('on',st.onlyCF);
   updateBadges();
@@ -268,9 +275,11 @@ function cfg(){
 
 /* Render Libreria Esercizi */
 function lib(){
+  mergeCustom();
   const q=st.q.toLowerCase().trim();
   const R=EX.filter(e=>{
     if(st.onlyFav && !st.favs.includes(e.i))return false;
+    if(!ailAll(e))return false;
     if(st.onlyCF && !/crossfit/i.test(e.n))return false;
     if(st.g!=='Tutti' && e.g!==st.g)return false;
     if(st.e!=='Tutti' && e.e!==st.e)return false;
@@ -290,7 +299,7 @@ function lib(){
     return `<article class="card" data-i="${e.i}" tabindex="0" role="button" aria-label="Apri ${e.n}">
       <span class="badge-eq">${EQ[e.e].split(' ')[0]}</span>
       <button class="fav-btn${isFav?' on':''}" data-fav="${e.i}" title="Aggiungi ai preferiti" aria-label="Preferito">${isFav?'♥':'♡'}</button>
-      <div class="fg ph"><img loading="lazy" src="${FORMA_MEDIA.photo(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
+      <div class="fg ph"><img loading="lazy" src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
       <h3>${e.n}</h3>
       <p class="mu">${e.g} • ${e.m.map(m=>MN[m]).slice(0,2).join(', ')}</p>
       <div class="row">
@@ -313,6 +322,7 @@ function getWarmup(dayObj) {
 }
 
 function plan(){
+  mergeCustom();
   const P=st.plan;
   if(!P.length){
     $('#pl').innerHTML='<div class="empty"><p><b>La tua scheda è ancora vuota.</b></p><p class="mu">Usa il generatore al punto 1 oppure clicca "+ Aggiungi" su qualsiasi esercizio nella libreria.</p></div>';
@@ -370,7 +380,7 @@ function plan(){
             const e=EX[r.i];
             const prevLinked = k>0 && d.x[k-1].ss;
             return `<li class="it${r.done?' done':''}${prevLinked?' ss-linked':''}">
-              <div class="th ph" data-open="${e.i}" title="Vedi esecuzione"><img loading="lazy" src="${FORMA_MEDIA.photo(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
+              <div class="th ph" data-open="${e.i}" title="Vedi esecuzione"><img loading="lazy" src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
               <div class="nm">
                 <b>${e.n}${r.ss?'<span class="ss-badge">🔗 Superset con succ.</span>':''}</b>
                 <span class="mu">${e.m.map(m=>MN[m]).slice(0,3).join(', ')}</span>
@@ -394,6 +404,7 @@ function plan(){
                 </label>
                 <label style="flex:1;min-width:130px">Note<input class="note-in" placeholder="Es. fermo 2s, RIR 2..." value="${esc(r.nt||'')}" data-f="nt" data-r="${k}"></label>
               </div>
+              ${setsTableHTML(r,k,e)}
             </li>`;
           }).join('')||'<li class="empty mu">Questo giorno è vuoto: seleziona un esercizio dalla libreria per inserirlo qui.</li>'}
         </ul>
@@ -418,6 +429,7 @@ function plan(){
             ${st.history.slice(0,5).map(h=>`<div class="hist-item"><div><b>${esc(h.day)}</b><div class="mu" style="font-size:11px">${h.date}</div></div><b>${h.sets} serie • ${h.vol} kg</b></div>`).join('')}
           </div>
         </div>`:''}
+        ${rmRegistryHTML()}
         <div class="mn">
           <button class="btn full" data-copy>📋 Copia testo scheda</button>
           <button class="chip" data-print>🖨️ Stampa / PDF</button>
@@ -433,7 +445,7 @@ const isIso=e=>['plank','hollow','lsit','frontlever','planche','handstand','supe
 
 /* Generazione Scheda Intelligente con priorità ai multiarticolari */
 function gen(){
-  const eqOK = e => st.eq[e.e] && e.l <= st.maxLv;
+  const eqOK = e => st.eq[e.e] && e.l <= st.maxLv && ailAll(e);
   const isCompound = e => e.m.length >= 2 && !['raise','curl','legext','legcurl','calf','crunch'].includes(e.p);
 
   const FB  = ['Gambe:qu','Petto','Schiena','Gambe:fe','Spalle','Core'];
@@ -545,7 +557,7 @@ function openModal(i){
     <button class="x" data-close aria-label="Chiudi">✕</button>
     <div class="dg">
       <div>
-        <div class="fg ph"><img src="${FORMA_MEDIA.photo(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
+        <div class="fg ph"><img src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
         <a class="btn o vid" href="${FORMA_MEDIA.videoUrl(e.n)}" target="_blank" rel="noopener" title="Cerca il video di esecuzione su YouTube">▶ Guarda il video su YouTube</a>
       </div>
       <div>
@@ -564,6 +576,13 @@ function openModal(i){
             <option value="new">${P.length?'+ Crea nuovo giorno':'Giorno 1'}</option>
           </select>
           <button class="btn" data-addd="${i}">+ Inserisci in scheda</button>
+        </div>
+        <h4>🏋️ Registro massimale (1RM)</h4>
+        ${(()=>{const rec=st.rmRecords&&st.rmRecords[i];return rec?`<p class="mu">Registrato: <b>${rec.rm} kg</b> (${rec.w} kg × ${rec.r} reps, ${esc(rec.date)})</p>`:'<p class="mu">Nessun massimale registrato per questo esercizio.</p>'})()}
+        <div class="adr">
+          <input id="mrm-w" type="number" min="1" step="0.5" placeholder="Carico kg" style="max-width:120px">
+          <input id="mrm-r" type="number" min="1" max="30" placeholder="Reps" style="max-width:90px">
+          <button class="btn" data-rm-save="${i}">💾 Registra 1RM</button>
         </div>
       </div>
     </div>`;
@@ -702,6 +721,14 @@ function calc1RM(){
   const r=Math.max(1,Math.min(30,+$('#rm-r').value||1));
   const rm=r===1?w:Math.round(w*(1+r/30));
   $('#rm-out').textContent=rm+' kg';
+  // Select per caricare un massimale registrato
+  const sel=$('#rm-load');
+  if(sel){
+    const prev=sel.value;
+    const entries=Object.keys(st.rmRecords||{}).map(k=>+k).filter(i=>EX[i]);
+    sel.innerHTML='<option value="">— Nessuno —</option>'+entries.map(i=>`<option value="${i}"${String(i)===prev?' selected':''}>${EX[i].n} (${st.rmRecords[i].rm} kg)</option>`).join('');
+    const wrap=$('#rm-load-wrap'); if(wrap) wrap.hidden=!entries.length;
+  }
   const pcts=[
     [95,'1-2 rep (Forza)'],
     [90,'3-4 rep (Forza)'],
@@ -803,6 +830,226 @@ $('#theme-btn').onclick=()=>{
   st.theme=next;save();
 };
 
+/* ============================================================================
+   FILTRI MALSSERI (basso impatto articolare), REGISTRO MASSIMALI,
+   TABELLA SERIE + SUGGERIMENTI 1RM, SCHEDE ALTERNATIVE AI, ESERCIZI CUSTOM
+   ============================================================================ */
+const AIL={
+  gk:{label:'🦵 Ginocchia protette', re:/jump|salto|pistol|shrimp|squat|affondo|lunge|burpee|wall ball|thruster|clean|snatch|step-up|step up|sissy|wall sit|frog|rebound|skater|lateral bound|leg extension|legext/i},
+  sc:{label:'🔥 Schiena protetta', re:/deadlift|stacco|bent|good morning|good-morning|swing|snatch|clean|hyperext|superman|t-bar|pendlay|rematore bilanciere|rack pull/i},
+  sp:{label:'💪 Spalle protette', re:/press|spinta militare|dip|handstand|push|planche|muscle|snatch|thruster|overhead|shoulder|flag|pike|front lever|arnold|delt/i},
+  po:{label:'✋ Polsi protetti', re:/polso|wrist|push-up|flession|dip|planche|handstand|muscle|flag|l-sit|crow|arm balance|cartwheel|hand walk/i}
+};
+function ailAll(e){
+  if(!st.ail)return true;
+  for(const k in st.ail){ if(st.ail[k]&&AIL[k]&&AIL[k].re.test(e.n))return false; }
+  return true;
+}
+/* Foto: esercizi custom (>=400) usano la foto web, gli altri ex/eNNN.jpg */
+function photoOf(e){
+  if(e && e.i>=400 && e.photo)return e.photo;
+  return FORMA_MEDIA.photo(e);
+}
+/* Registro massimali: keyed per indice esercizio, persiste anche fuori dalla scheda */
+function rmRec(i){ return (st.rmRecords||{})[i]||null; }
+function recordRM(i,w,rps){
+  st.rmRecords=st.rmRecords||{};
+  const rm=rps===1?Math.round(w):Math.round(w*(1+rps/30));
+  const cur=st.rmRecords[i];
+  if(!cur||rm>=cur.rm){ st.rmRecords[i]={w:+w,r:+rps,rm,date:todayStr()}; return true; }
+  return false;
+}
+function rmRegistryHTML(){
+  const entries=Object.keys(st.rmRecords||{}).map(k=>+k).filter(i=>EX[i]);
+  if(!entries.length)return '';
+  entries.sort((a,b)=>(st.rmRecords[b].date||'').localeCompare(st.rmRecords[a].date||''));
+  return `<div>
+    <h4>🏋️ Registro massimali (${entries.length})</h4>
+    <p class="mu" style="font-size:11px;margin:2px 0 8px">I record restano salvati anche se l'esercizio esce dalla scheda.</p>
+    <div class="rm-list">
+      ${entries.slice(0,8).map(i=>`<div class="rm-item"><div><b>${EX[i].n}</b><div class="mu" style="font-size:11px">${st.rmRecords[i].w} kg × ${st.rmRecords[i].r} reps • ${esc(st.rmRecords[i].date||'')}</div></div><div style="display:flex;align-items:center;gap:6px"><b style="color:var(--pri)">${st.rmRecords[i].rm} kg</b><button class="rm-del" data-rm-del="${i}" title="Rimuovi dal registro">✕</button></div></div>`).join('')}
+    </div>
+  </div>`;
+}
+/* Tabella serie per esercizio: carico e reps per OGNI singola serie */
+function setsTableHTML(r,k,e){
+  const rec=rmRec(r.i);
+  const sug=r.setsView?suggestSets(r,k):null;
+  const n=Math.max(1,+r.s||3);
+  r.sets=(r.sets||[]);
+  while(r.sets.length<n)r.sets.push({});
+  return `<div class="sets-wrap">
+    <button class="chip${r.setsView?' on':''}" data-act="sets" data-r="${k}">📋 Serie (${n})${rec?` • 1RM ${rec.rm} kg`:''}</button>
+    ${r.setsView?`
+      <table class="sets-tbl">
+        <thead><tr><th>#</th><th>Carico (kg)</th><th>Reps</th><th>Suggerito (1RM)</th></tr></thead>
+        <tbody>
+          ${Array.from({length:n},(_,j)=>{
+            const sv=r.sets[j]||{};
+            const sg=sug?sug[j]:null;
+            return `<tr><td>${j+1}ª</td>
+              <td><input type="number" min="0" step="0.5" placeholder="—" value="${esc(sv.w??'')}" data-fsw="w" data-r="${k}" data-sj="${j}"></td>
+              <td><input type="number" min="0" placeholder="—" value="${esc(sv.reps??'')}" data-fsr="reps" data-r="${k}" data-sj="${j}"></td>
+              <td class="mu">${sg?`<b>${sg.kg} kg × ${sg.reps}</b>`:'—'}</td></tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      ${sug?`<button class="chip" data-applysets="${k}">✨ Applica suggerimenti 1RM (${r.s} serie)</button>`
+          :`<p class="mu" style="font-size:12px;margin:6px 0 0">💡 Registra un massimale per questo esercizio (dal modal 🔍 o dal calcolatore 1RM) per attivare i suggerimenti automatici di carico/ripetizioni.</p>`}
+    `:''}
+  </div>`;
+}
+/* Suggerimento serie in base a 1RM registrato + obiettivo + posizione (ordine) nella scheda */
+function suggestSets(r,k){
+  const rec=rmRec(r.i);
+  let rm=null;
+  if(rec)rm=rec.rm;
+  else{
+    const bp=st.bodyProfile||{},bw=+bp.rmW||0,br=+bp.rmR||0;
+    if(bw&&br)rm=br===1?bw:Math.round(bw*(1+br/30));
+  }
+  if(!rm)return null;
+  const repsM=String((GL[st.goal]||GL.massa)[1]).match(/\d+/g)||['8'];
+  const rLo=+repsM[0],rHi=+repsM[1]||rLo;
+  const topPct={massa:82,forza:90,definizione:72,salute:74,resistenza:66,crossfit:72}[st.goal]||80;
+  const botPct=topPct-10;
+  const n=Math.max(1,+r.s||3);
+  const basePct=k===0?topPct:Math.max(botPct,topPct-k*2.5);
+  return Array.from({length:n},(_,j)=>{
+    const p=basePct+(j-(n-1)/2)*1.5;
+    const kg=Math.max(0.5,Math.round(rm*p/100/2.5)*2.5);
+    const reps=Math.max(rLo,Math.round(rHi-j*((rHi-rLo)/Math.max(1,n-1))));
+    return {kg,reps};
+  });
+}
+/* Esercizi custom: uniti al database EX a runtime (indici 400+) */
+function mergeCustom(){
+  if(!st.customEx)st.customEx=[];
+  st.customEx.forEach((c,k)=>{
+    c.i=400+k;
+    if(EX[c.i]!==c && (!EX[c.i]||EX[c.i].custom))EX[c.i]=Object.assign({custom:true},c);
+  });
+  while(EX.length>400+st.customEx.length && EX[EX.length-1] && EX[EX.length-1].custom)EX.pop();
+}
+/* Estrae il primo oggetto JSON da una risposta testuale di Gemini */
+function extractJSON(txt){
+  const a=String(txt||'').indexOf('{'),b=String(txt||'').lastIndexOf('}');
+  if(a<0||b<=a)return null;
+  try{return JSON.parse(String(txt).slice(a,b+1));}catch(e){return null;}
+}
+/* Scheda ALTERNATIVA generata con Gemini tra i 400 esercizi (fallback: locale) */
+async function genAlternativeAI(){
+  const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
+  if(!currentUser||!userApiKey){
+    gen();
+    toast('✨ Scheda alternativa locale generata! Con la tua API Key Gemini (Sezione AI Coach) è personalizzata.');
+    return;
+  }
+  toast('⏳ Gemini sta creando la scheda alternativa...');
+  const cfgSummary=`Obiettivo=${GN[st.goal]}, Livello=${LVN[st.maxLv]}, Giorni=${st.nd}, Split=${st.split}, Attrezzi=${Object.keys(EQ).filter(e=>st.eq[e]).map(e=>EQ[e]).join(', ')}`+
+    (st.ail?`, Malsseri attivi=${Object.keys(st.ail).filter(k=>st.ail[k]).map(k=>AIL[k].label).join('; ')||'nessuno'}`:'');
+  const current=st.plan.length?st.plan.map(d=>d.n+': '+d.x.map(r=>EX[r.i]?EX[r.i].n:'?').join(', ')).join(' | '):'nessuna';
+  const list=EX.filter(e=>e.i<400).map(e=>e.i+':'+e.n).join('\n');
+  const prompt=`Sei un personal trainer esperto. Crea una scheda ALTERNATIVA rispetto alla scheda attuale dell'utente, usando SOLO esercizi dell'elenco.
+Config: ${cfgSummary}.
+Scheda attuale: ${current}.
+ELENCO ESERCIZI (id:nome):\n${list}
+Rispondi SOLO con JSON valido, nessun testo extra:
+{"giorni":[{"n":"nome giorno","x":[{"i":<id numerico 0-399 dell'elenco>,"s":<serie 2-6>,"r":"reps es 8-12","t":<recupero secondi 30-180>}]}]}
+Regole: esattamente ${st.nd} giorni, 4-6 esercizi per giorno, id SOLO dall'elenco, rispetto attrezzi/livello/malsseri, massimizza la differenza dalla scheda attuale mantenendo bilanciamento dei gruppi muscolari.`;
+  try{
+    const reply=await askGeminiWithFallback(userApiKey,prompt);
+    const data=extractJSON(reply);
+    if(!data||!Array.isArray(data.giorni)||!data.giorni.length)throw new Error('JSON non valido');
+    const newPlan=data.giorni.map(d=>({
+      n:String(d.n||'Giorno').slice(0,40),
+      x:(Array.isArray(d.x)?d.x:[]).filter(rx=>EX[+rx.i]&&+rx.i<400).map(rx=>({
+        i:+rx.i,s:Math.min(12,Math.max(1,+rx.s||3)),r:String(rx.r||'8-12').slice(0,20),
+        t:Math.min(300,Math.max(15,+rx.t||60)),w:'',nt:'',done:false,ss:false
+      }))
+    })).filter(d=>d.x.length);
+    if(!newPlan.length)throw new Error('nessun esercizio valido');
+    st.plan=newPlan;st.day=0;save();plan();$('#scheda').scrollIntoView();
+    toast('✨ Scheda alternativa AI generata ('+newPlan.length+' giorni)!');
+  }catch(e){
+    console.warn('[FORMA] genAlternativeAI:',e);
+    gen();
+    toast('⚠️ AI non disponibile ('+String(e.message||e).slice(0,60)+'): scheda alternativa locale generata.');
+  }
+}
+/* Foto web (Wikimedia Commons) per gli esercizi custom */
+async function commonsPhoto(q){
+  try{
+    const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+q)+'&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize%7Cmime&format=json&origin=*';
+    const r=await fetch(url);
+    const data=await r.json();
+    const pages=(data&&data.query&&data.query.pages)||{};
+    let best=null,bestSc=9;
+    const BAD=/logo|icon|map|diagram|chart|flag|coat of arms|screenshot|svg|cover|poster|menu/i;
+    Object.values(pages).forEach(p=>{
+      const ii=(p.imageinfo||[])[0];
+      if(!ii||ii.mime!=='image/jpeg')return;
+      if(BAD.test(p.title||''))return;
+      const ar=ii.width/ii.height;
+      if(ii.width<500||ii.height<350||ar<0.6||ar>2)return;
+      const sc=Math.abs(ar-4/3);
+      if(sc<bestSc){bestSc=sc;best=ii;}
+    });
+    if(!best)return '';
+    try{
+      const u=new URL(best.url);
+      const parts=u.pathname.split('/').filter(Boolean).map(decodeURIComponent); // wikipedia/commons/x/yy/File.jpg
+      const file=parts[parts.length-1];
+      return 'https://upload.wikimedia.org/wikipedia/commons/thumb/'+parts.slice(-3).join('/')+'/960px-'+encodeURIComponent(file);
+    }catch(e){return best.url;}
+  }catch(e){console.warn('[FORMA] commonsPhoto:',e);return '';}
+}
+/* Aggiunta esercizio personalizzato: cerca nei 400, se assente lo genera con Gemini + foto web */
+async function addCustomExercise(name){
+  const found=findBestExercise(name);
+  if(found){openModal(found.i);toast('"'+found.n+'" è già nella libreria!');return;}
+  const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
+  if(!currentUser||!userApiKey){
+    toast('🔒 Per creare esercizi nuovi serve l\'area personale + API Key Gemini (Sezione AI Coach).');
+    openAuthModal('login');
+    return;
+  }
+  toast('⏳ Gemini sta creando "'+name+'"...');
+  const prompt=`Sei un personal trainer esperto. L'utente vuole aggiungere l'esercizio "${name}" alla sua libreria, ma NON è tra i 400 disponibili.
+Rispondi SOLO con JSON valido, nessun testo extra:
+{"nome":"Nome esercizio in italiano (con termine EN tra parentesi se utile)","nome_en":"English exercise name","gruppo":"uno tra Petto|Schiena|Spalle|Braccia|Gambe|Core","attrezzo":"uno tra cl|sb|mn|bl|kb|cb","muscoli":["1-3 chiavi tra pe,sc,sp,bi,tr,av,ad,gl,qu,fe,po,trp,lo"],"livello":1|2|3,"descrizione":"esecuzione passo-passo dettagliata in italiano (2-3 frasi)","tips":"consiglio pratico del coach in italiano","errore":"errore comune da evitare in italiano","foto_query":"simple english search query to find a photo of this exercise on the web"}
+Se il nome non è un esercizio reale usa comunque il campo più plausibile e metti in foto_query una query utile.`;
+  try{
+    const reply=await askGeminiWithFallback(userApiKey,prompt);
+    const d=extractJSON(reply);
+    if(!d||!d.nome)throw new Error('risposta AI non valida');
+    const gruppo=GRP.includes(d.gruppo)?d.gruppo:'Core';
+    const attrezzo=EQ[d.attrezzo]?d.attrezzo:'cl';
+    const muscoli=(Array.isArray(d.muscoli)?d.muscoli:[]).filter(m=>MN[m]);
+    if(!muscoli.length)muscoli.push('ad');
+    const lvl=Math.min(3,Math.max(1,+d.livello||1));
+    toast('🖼️ Cerco una foto reale sul web...');
+    const photo=await commonsPhoto(String(d.foto_query||d.nome_en||d.nome));
+    const obj={
+      n:String(d.nome).slice(0,80),
+      p:'custom',e:attrezzo,m:muscoli,l:lvl,g:gruppo,
+      d:String(d.descrizione||'Esercizio personalizzato creato con l\'AI.').slice(0,600),
+      t:String(d.tips||'').slice(0,400),
+      r:String(d.errore||'').slice(0,400),
+      photo,custom:true,date:todayStr(),src:String(name).slice(0,80)
+    };
+    st.customEx=st.customEx||[];
+    st.customEx.push(obj);
+    mergeCustom();save();cfg();lib();
+    $('#custom-q').value='';
+    toast('✨ Esercizio "'+obj.n+'" aggiunto alla libreria'+(photo?' con foto dal web!':' (foto non trovata: uso placeholder).'));
+    openModal(obj.i);
+  }catch(e){
+    console.warn('[FORMA] addCustomExercise:',e);
+    toast('⚠️ Creazione AI fallita ('+String(e.message||e).slice(0,60)+').');
+  }
+}
+
 /* Event Delegation Globale */
 document.addEventListener('click',ev=>{
   const g=s=>ev.target.closest(s);let x;
@@ -819,7 +1066,7 @@ document.addEventListener('click',ev=>{
   else if(x=g('[data-k]')){st[x.dataset.k]=x.dataset.k=='lv'?+x.dataset.v:x.dataset.v;st.limit=24;cfg();lib()}
   else if(g('#cf-filter')){st.onlyCF=!st.onlyCF;st.limit=24;cfg();lib()}
   else if(g('#fav-filter')){st.onlyFav=!st.onlyFav;st.limit=24;cfg();lib()}
-  else if(g('#reset-filters')){st.q='';st.g='Tutti';st.e='Tutti';st.lv=0;st.onlyFav=false;st.onlyCF=false;st.limit=24;$('#q').value='';cfg();lib()}
+  else if(g('#reset-filters')){st.q='';st.g='Tutti';st.e='Tutti';st.lv=0;st.onlyFav=false;st.onlyCF=false;st.ail={gk:0,sc:0,sp:0,po:0};st.limit=24;$('#q').value='';cfg();lib()}
   else if(g('#load-more')){st.limit+=36;lib()}
   else if(g('#gen'))gen();
   else if(g('#gen-empty')){st.plan=[{n:'Giorno 1',x:[]}];st.day=0;save();plan();$('#scheda').scrollIntoView();toast('Scheda vuota creata')}
@@ -855,11 +1102,20 @@ document.addEventListener('click',ev=>{
     if(!cur || !cur.x.length) return toast('Aggiungi almeno un esercizio prima di salvare!');
     const sets = cur.x.reduce((a,r)=>a+(+r.s||0),0);
     const vol = Math.round(cur.x.reduce((a,r)=>a+(+r.s||0)*(parseFloat(r.r)||10)*(+r.w||0),0));
+    // Auto-registrazione record massimali (carichi PIÙ ALTLI del registro)
+    let newPR=0;
+    cur.x.forEach(r=>{
+      const repsM=String(r.r||'').match(/^\s*(\d+)/);
+      if(+r.w>0 && repsM && !isIso(EX[r.i]) && !/\bs\b|sec|hold/i.test(r.r)){
+        if(recordRM(r.i,+r.w,+repsM[1]))newPR++;
+      }
+    });
+    if(newPR&&typeof calc1RM==='function')calc1RM();
     const dateStr = new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'});
     st.history.unshift({day:cur.n, date:dateStr, sets, vol});
     if(st.history.length>50) st.history.pop();
     cur.x.forEach(r=>r.done=false);
-    save(); plan(); toast('🏆 Allenamento salvato nello storico! Ottimo lavoro.');
+    save(); plan(); toast('🏆 Allenamento salvato!' + (newPR?` ${newPR} nuovo/i record massimali registrati 🎉`:' Ottimo lavoro.'));
   }
   else if(x=g('[data-timer]')){startTimer(+x.dataset.timer)}
   else if(x=g('[data-act]')){
@@ -867,8 +1123,33 @@ document.addEventListener('click',ev=>{
     if(m=='del')a.splice(k,1);
     else if(m=='chk')a[k].done=!a[k].done;
     else if(m=='ss')a[k].ss=!a[k].ss;
+    else if(m=='sets'){a[k].setsView=!a[k].setsView; a[k].sets=a[k].sets||[]; while(a[k].sets.length<(+a[k].s||0))a[k].sets.push({});}
     else{const z=m=='up'?k-1:k+1;if(z>=0&&z<a.length)[a[k],a[z]]=[a[z],a[k]]}
     save();plan();
+  }
+  else if(x=g('[data-ail]')){const k=x.dataset.ail;st.ail=st.ail||{};st.ail[k]=st.ail[k]?0:1;st.limit=24;save();cfg();lib()}
+  else if(x=g('[data-rm-save]')){
+    const i=+x.dataset.rmSave,w=+$('#mrm-w').value||0,rps=+$('#mrm-r').value||0;
+    if(w<=0||rps<=0)return toast('Inserisci carico e ripetizioni');
+    if(recordRM(i,w,rps))toast('🏋️ Massimale registrato: '+st.rmRecords[i].rm+' kg');
+    else toast('Registro invariato: esiste già un massimale più alto');
+    save();if(typeof calc1RM==='function')calc1RM();openModal(i);
+  }
+  else if(x=g('[data-rm-del]')){
+    const i=+x.dataset.rmDel;delete st.rmRecords[i];save();if(typeof calc1RM==='function')calc1RM();plan();toast('Record rimosso dal registro');
+  }
+  else if(x=g('[data-applysets]')){
+    const k=+x.dataset.applysets,r=st.plan[st.day].x[k],sug=suggestSets(r,k);
+    if(!sug)return toast('Nessun massimale disponibile: registrane uno prima');
+    r.sets=r.sets||[];
+    sug.forEach((s,j)=>{r.sets[j]=r.sets[j]||{};r.sets[j].w=s.kg;r.sets[j].reps=s.reps});
+    save();plan();toast('Suggerimenti 1RM applicati alle serie!');
+  }
+  else if(g('#gen-ai')){genAlternativeAI()}
+  else if(g('#custom-add')){
+    const v=$('#custom-q').value.trim();
+    if(!v)return toast('Scrivi il nome dell\'esercizio');
+    addCustomExercise(v);
   }
   else if(g('[data-copy]'))copyPlan();
   else if(g('[data-print]'))window.print();
@@ -881,9 +1162,18 @@ document.addEventListener('click',ev=>{
 
 document.addEventListener('change',ev=>{
   let x;
-  if(x=ev.target.closest('[data-f]')){
+  if(x=ev.target.closest('[data-fsw]')||ev.target.closest('[data-fsr]')){
+    const r=st.plan[st.day].x[+x.dataset.r];
+    r.sets=r.sets||[];
+    const j=+x.dataset.sj;
+    r.sets[j]=r.sets[j]||{};
+    r.sets[j][x.dataset.fsw?'w':'reps']=x.value;
+    save();
+  }
+  else if(x=ev.target.closest('[data-f]')){
     const r=st.plan[st.day].x[+x.dataset.r],f=x.dataset.f;
     r[f]=(f=='r'||f=='nt')?x.value:(f=='w'?x.value:Math.max(0,+x.value||0));
+    if(f=='s'){r.sets=(r.sets||[]).slice(0,+r[f]);while(r.sets.length<+r[f])r.sets.push({})}
     save();plan();
   }else if(x=ev.target.closest('[data-rename]')){
     const idx=+x.dataset.rename;
@@ -915,6 +1205,14 @@ document.addEventListener('keydown',ev=>{
   if(c&&(ev.key=='Enter'||ev.key==' ')&&ev.target==c){ev.preventDefault();openModal(+c.dataset.i)}
 });
 $('#q').addEventListener('input',ev=>{st.q=ev.target.value;st.limit=24;lib()});
+$('#custom-q').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();const v=$('#custom-q').value.trim();if(v)addCustomExercise(v);}});
+$('#rm-load').addEventListener('change',ev=>{
+  const v=ev.target.value;
+  if(v===''||!(st.rmRecords||{})[v])return;
+  $('#rm-w').value=st.rmRecords[v].w;
+  $('#rm-r').value=st.rmRecords[v].r;
+  calc1RM();
+});
 $('#dlg').addEventListener('close',()=>{$('#dc').innerHTML=''});
 
 /* Inizializzazione & galleria foto reali (il nome cambia sotto la foto) */
@@ -1083,8 +1381,11 @@ function findBestExercise(query){
   let best = null, bestScore = 0;
   EX.forEach(e => {
     const name = e.n.toLowerCase();
-    let score = 0;
-    tokens.forEach(t => { if(name.includes(t)) score += t.length; });
+    let score = 0, hits = 0;
+    tokens.forEach(t => { if(name.includes(t)){ score += t.length; hits++; } });
+    // esige che almeno META' dei termini cercati compaia nel nome: una sola
+    // parola generica (es. "inverso") non deve più dirottare su un altro esercizio
+    if(hits < Math.ceil(tokens.length / 2)) score = 0;
     if(score > bestScore){ bestScore = score; best = e; }
   });
   return bestScore >= 4 ? best : null;
@@ -1539,6 +1840,7 @@ function currentPayload(){
     goal:st.goal,maxLv:st.maxLv,nd:st.nd,split:st.split,eq:st.eq,plan:st.plan,favs:st.favs,theme:st.theme,
     history:st.history,chatHistory:st.chatHistory.slice(-80),weights:st.weights,wFreq:st.wFreq,
     geminiKey:st.geminiKey||'',dietPrefs:st.dietPrefs||null,dietPlan:st.dietPlan||null,
+    ail:st.ail||{gk:0,sc:0,sp:0,po:0}, rmRecords:st.rmRecords||{}, customEx:st.customEx||[],
     bodyProfile:st.bodyProfile||defaultState().bodyProfile
   };
 }

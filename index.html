@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
@@ -68,8 +68,10 @@
         <div><h4>Che tipo di Split preferisci?</h4><div class="chips" id="csplit"></div></div>
       </div>
       <div><h4>Quali attrezzi hai a disposizione?</h4><div class="chips" id="ce"></div></div>
+      <div><h4>🩹 Articolazioni da proteggere (la scheda eviterà gli esercizi a rischio)</h4><div class="chips" id="ca"></div></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button class="btn" id="gen">⚡ Genera la scheda automatica</button>
+        <button class="chip" id="gen-ai">✨ Scheda alternativa (AI)</button>
         <button class="chip" id="gen-empty">+ Crea scheda vuota da zero</button>
       </div>
     </div>
@@ -88,11 +90,16 @@
         <button class="chip" id="fav-filter">♥ Preferiti (<span id="fav-cnt">0</span>)</button>
         <button class="chip" id="reset-filters">Azzera filtri</button>
       </div>
+      <div class="fl-top">
+        <input id="custom-q" type="text" placeholder="✨ Esercizio personalizzato non presente nei 400? Scrivi il nome (es. Zercher carry) e lo crea l'AI con foto" aria-label="Esercizio personalizzato">
+        <button class="btn" id="custom-add" style="white-space:nowrap">✨ Crea con AI</button>
+      </div>
       <div class="fl-row"><span class="fl-lbl">Gruppo</span><div class="chips" id="fg"></div></div>
       <div class="fl-row"><span class="fl-lbl">Attrezzo</span><div class="chips" id="fe"></div></div>
       <div class="fl-row"><span class="fl-lbl">Livello</span><div class="chips" id="fv"></div></div>
+      <div class="fl-row"><span class="fl-lbl">🩹 Malanni</span><div class="chips" id="fml"></div></div>
     </div>
-    <div style="margin-bottom:12px;font-size:14px;color:var(--mu)">Visualizzati: <b id="vis-cnt" style="color:var(--ink)">400</b> esercizi</div>
+    <div style="margin-bottom:12px;font-size:14px;color:var(--mu)">Visualizzati: <b id="vis-cnt" style="color:var(--ink)">100</b> esercizi</div>
     <div class="grid" id="grid"></div>
   </div>
 </section>
@@ -238,11 +245,15 @@
 <section id="strumenti">
   <div class="w">
     <h2>7. Calcolatore Massimale (1RM) e Carichi</h2>
-    <p class="mu">Inserisci il peso sollevato e le ripetizioni completate per stimare il tuo massimale e le percentuali di carico.</p>
+    <p class="mu">Inserisci il peso sollevato e le ripetizioni completate per stimare il tuo massimale e le percentuali di carico. Registrando i massimali nella scheda (tabella serie → ✨ Suggerimenti), l'app ti propone carico e ripetizioni per OGNI serie in base al tuo 1RM e alla posizione dell'esercizio nella scheda.</p>
     <div class="calc-box">
       <div class="calc-inputs">
         <label>Carico usato (kg)<input type="number" id="rm-w" value="60" min="1" max="500" step="0.5"></label>
         <label>Ripetizioni fatte<input type="number" id="rm-r" value="8" min="1" max="30"></label>
+        <div id="rm-load-wrap" style="grid-column:1/-1" hidden>
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">🏋️ Carica un massimale registrato</label>
+          <select id="rm-load" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pan);color:var(--ink)"></select>
+        </div>
         <div style="grid-column:1/-1;background:var(--pan);padding:12px 16px;border-radius:14px;display:flex;justify-content:space-between;align-items:center">
           <span style="font-weight:600">1RM Stimato:</span>
           <b id="rm-out" style="font:800 32px 'Barlow Condensed',sans-serif;color:var(--pri)">76 kg</b>
