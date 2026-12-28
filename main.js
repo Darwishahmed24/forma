@@ -46,7 +46,7 @@ const GN={
 const LVN={
   1:'Principiante (Base)',
   2:'Intermedio (Fino a lv. 2)',
-  3:'Avanzato (Tutti)'
+  3:'Avanzato (Tutti i 350)'
 };
 
 
@@ -61,6 +61,22 @@ const GR=FORMA_DB.GR,D=FORMA_DB.D,EX=FORMA_DB.EX;
 const FORMA_MEDIA=(typeof window!=='undefined'&&window.FORMA_MEDIA)||{photo:()=>'',videoUrl:n=>'https://www.youtube.com/results?search_query='+encodeURIComponent(n||'esercizio'),generic:''};
 
 $('#ex-count').textContent=EX.length+' ESERCIZI';
+/* Numero di esercizi DI BASE del database (mai hardcoded altrove: il conteggio
+   reale mostrato all'utente è sempre EX.length, cioè base + esercizi creati con l'AI) */
+const EX_BASE_N=EX.length;
+/* Normalizza il nome di un esercizio per confronti/anti-duplicati */
+const normExName=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+/* Registro locale (WAL) degli esercizi creati con l'AI: scritto IN MODO SINCRONO
+   ad ogni salvataggio, così un esercizio appena creato non si perde nemmeno se la
+   pagina viene chiusa prima che l'autosave cloud (12s) sia partito. Al riavvio
+   viene riunito con la copia cloud: nessun esercizio creato può sparire. */
+const WAL_KEY='forma_custom_wal';
+function writeCustomWAL(){
+  try{localStorage.setItem(WAL_KEY,JSON.stringify((st.customEx||[]).slice(-100)));}catch(e){}
+}
+function readCustomWAL(){
+  try{const a=JSON.parse(localStorage.getItem(WAL_KEY)||'[]');return Array.isArray(a)?a.filter(c=>c&&c.n):[];}catch(e){return [];}
+}
 
 
 
@@ -108,6 +124,27 @@ function loadUserState(){
   }
   if(st.theme!=='auto') document.documentElement.setAttribute('data-theme',st.theme);
   else document.documentElement.removeAttribute('data-theme');
+  /* Anti-duplicati nella libreria personale (stesso nome normalizzato) */
+  if(Array.isArray(st.customEx)&&st.customEx.length){
+    const seen=new Set();
+    st.customEx=st.customEx.filter(c=>{const kk=normExName(c&&c.n);if(!kk||seen.has(kk))return false;seen.add(kk);return true;});
+  }
+  /* Recupera gli esercizi creati con l'AI dal registro locale: anche se il cloud
+     li avesse persi (chiusura pagina prima dell'autosave) o non fosse raggiungibile,
+     la libreria e il contatore restano corretti già dal primo istante. */
+  try{
+    const wal=readCustomWAL();
+    if(wal.length){
+      st.customEx=Array.isArray(st.customEx)?st.customEx:[];
+      const seenW=new Set(st.customEx.map(c=>normExName(c.n)));
+      let added=0;
+      wal.forEach(c=>{const kk=normExName(c.n);if(kk&&!seenW.has(kk)){st.customEx.push(c);seenW.add(kk);added++;}});
+      /* Elementi recuperati ma assenti dal cloud: risincronizza al più presto */
+      if(added&&currentUid&&window.FormaCloud&&window.FormaCloud.available()){
+        setTimeout(()=>{try{const p=currentPayload();cloudData=p;window.FormaCloud.queueSave(currentUid,{username:currentUser,email:cloudEmail,created:cloudCreated,data:p});}catch(e){}},0);
+      }
+    }
+  }catch(e){}
   mergeCustom();
 }
 
@@ -178,6 +215,7 @@ loadUserState();
 const save=()=>{
   // Cloud only: ogni modifica viene accodata (max una scrittura ogni 12s) e
   // scritta su Firestore in users/{uid}. Senza login resta solo in memoria.
+  writeCustomWAL(); // gli esercizi creati con l'AI sono preziosi: registro locale sincrono
   const payload = currentPayload();
   if(currentUid && window.FormaCloud && window.FormaCloud.available()){
     cloudData = payload;
@@ -389,6 +427,7 @@ function plan(){
             const e=EX[r.i];
             const rec=rmRec(r.i);
             const prevLinked = k>0 && d.x[k-1].ss;
+            const timed=isIso(e)||/\bs\b|sec|hold/i.test(r.r||'');
             return `<li class="it${r.done?' done':''}${prevLinked?' ss-linked':''}">
               <div class="th ph" data-open="${e.i}" title="Vedi esecuzione"><img loading="lazy" src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
               <div class="nm">
@@ -403,9 +442,7 @@ function plan(){
                 <button data-act="del" data-r="${k}" title="Rimuovi esercizio">✕</button>
               </div>
               <div class="ed">
-                <label>Serie<input type="number" min="1" max="12" value="${r.s}" data-f="s" data-r="${k}"></label>
-                ${r.setsView?'':`<label>Ripetizioni / Sec<input value="${esc(r.r)}" data-f="r" data-r="${k}"></label>
-                <label>Carico (kg)<input type="number" min="0" step="0.5" placeholder="CL" value="${esc(r.w||'')}" data-f="w" data-r="${k}"></label>`}
+                ${timed?`<label>Ripetizioni / Sec<input value="${esc(r.r)}" data-f="r" data-r="${k}"></label>`:''}
                 <label>Recupero (s)
                   <div style="display:flex;gap:4px">
                     <input type="number" min="0" step="15" value="${r.t}" data-f="t" data-r="${k}" style="width:64px">
@@ -895,32 +932,38 @@ function rmRegistryHTML(){
     </div>
   </div>`;
 }
-/* Tabella serie per esercizio: carico e reps per OGNI singola serie */
+/* Tabella serie per esercizio: SEMPRE VISIBILE (sostituisce i vecchi campi
+   serie/reps/carico sopra). Carico e reps per OGNI singola serie, numero di
+   serie regolabile con i pulsanti + / − nell'intestazione. */
 function setsTableHTML(r,k,e){
   const rec=rmRec(r.i);
-  const sug=r.setsView?suggestSets(r,k):null;
+  const sug=suggestSets(r,k);
   const n=Math.max(1,+r.s||3);
   r.sets=(r.sets||[]);
   while(r.sets.length<n)r.sets.push({});
+  if(r.sets.length>n)r.sets.length=n;
   return `<div class="sets-wrap">
-    <button class="chip${r.setsView?' on':''}" data-act="sets" data-r="${k}">📋 Serie (${n})${rec?` • 1RM ${rec.rm} kg`:''}</button>
-    ${r.setsView?`
-      <table class="sets-tbl">
-        <thead><tr><th>#</th><th>Carico (kg)</th><th>Reps</th><th>Suggerito (1RM)</th></tr></thead>
-        <tbody>
-          ${Array.from({length:n},(_,j)=>{
-            const sv=r.sets[j]||{};
-            const sg=sug?sug[j]:null;
-            return `<tr><td>${j+1}ª</td>
-              <td><input type="number" min="0" step="0.5" placeholder="—" value="${esc(sv.w??'')}" data-fsw="w" data-r="${k}" data-sj="${j}"></td>
-              <td><input type="number" min="0" placeholder="—" value="${esc(sv.reps??'')}" data-fsr="reps" data-r="${k}" data-sj="${j}"></td>
-              <td class="mu">${sg?`<b>${sg.kg} kg × ${sg.reps}</b>`:'—'}</td></tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-      ${sug?`<button class="chip" data-applysets="${k}">✨ Applica suggerimenti 1RM (${r.s} serie)</button>`
-          :`<p class="mu" style="font-size:12px;margin:6px 0 0">💡 Registra un massimale per questo esercizio (dal modal 🔍 o dal calcolatore 1RM) per attivare i suggerimenti automatici di carico/ripetizioni.</p>`}
-    `:''}
+    <div class="sets-head">
+      <b>📋 Serie: ${n}</b>
+      <button class="chip sq" data-act="setsminus" data-r="${k}" title="Togli una serie" aria-label="Togli una serie">−</button>
+      <button class="chip sq" data-act="setsplus" data-r="${k}" title="Aggiungi una serie" aria-label="Aggiungi una serie">+</button>
+      ${rec?`<span class="mu" style="font-size:12px">1RM registrato: <b>${rec.rm} kg</b></span>`:''}
+    </div>
+    <table class="sets-tbl">
+      <thead><tr><th>#</th><th>Carico (kg)</th><th>Reps</th><th>Suggerito (1RM)</th></tr></thead>
+      <tbody>
+        ${Array.from({length:n},(_,j)=>{
+          const sv=r.sets[j]||{};
+          const sg=sug?sug[j]:null;
+          return `<tr><td>${j+1}ª</td>
+            <td><input type="number" min="0" step="0.5" placeholder="—" value="${esc(sv.w??'')}" data-fsw="w" data-r="${k}" data-sj="${j}"></td>
+            <td><input type="number" min="0" placeholder="—" value="${esc(sv.reps??'')}" data-fsr="reps" data-r="${k}" data-sj="${j}"></td>
+            <td class="mu">${sg?`<b>${sg.kg} kg × ${sg.reps}</b>`:'—'}</td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    ${sug?`<button class="chip" data-applysets="${k}">✨ Applica suggerimenti 1RM (${n} serie)</button>`
+        :`<p class="mu" style="font-size:12px;margin:6px 0 0">💡 Registra un massimale per questo esercizio (casella 1RM qui sopra o calcolatore nel modal) per attivare i suggerimenti automatici di carico/ripetizioni.</p>`}
   </div>`;
 }
 /* Suggerimento serie in base a 1RM registrato + obiettivo + posizione (ordine) nella scheda */
@@ -946,14 +989,18 @@ function suggestSets(r,k){
     return {kg,reps};
   });
 }
-/* Esercizi custom: uniti al database EX a runtime (indici 400+) */
+/* Esercizi custom: uniti al database EX a runtime (indici dopo quelli di base).
+   Il conteggio reale mostrato all'utente è sempre EX.length (base + custom). */
 function mergeCustom(){
-  if(!st.customEx)st.customEx=[];
+  if(!Array.isArray(st.customEx))st.customEx=[];
+  const seen=new Set();
+  st.customEx=st.customEx.filter(c=>{const kk=normExName(c&&c.n);if(!kk||seen.has(kk))return false;seen.add(kk);return true;});
   st.customEx.forEach((c,k)=>{
-    c.i=400+k;
+    c.i=EX_BASE_N+k;
     if(EX[c.i]!==c && (!EX[c.i]||EX[c.i].custom))EX[c.i]=Object.assign({custom:true},c);
   });
-  while(EX.length>400+st.customEx.length && EX[EX.length-1] && EX[EX.length-1].custom)EX.pop();
+  while(EX.length>EX_BASE_N+st.customEx.length && EX[EX.length-1] && EX[EX.length-1].custom)EX.pop();
+  if(typeof updateExCount==='function')updateExCount();
 }
 /* Estrae il primo oggetto JSON da una risposta testuale di Gemini */
 function extractJSON(txt){
@@ -961,7 +1008,7 @@ function extractJSON(txt){
   if(a<0||b<=a)return null;
   try{return JSON.parse(String(txt).slice(a,b+1));}catch(e){return null;}
 }
-/* Scheda ALTERNATIVA generata con Gemini tra i 400 esercizi (fallback: locale) */
+/* Scheda ALTERNATIVA generata con Gemini tra gli esercizi della libreria (fallback: locale) */
 async function genAlternativeAI(){
   const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
   if(!currentUser||!userApiKey){
@@ -979,7 +1026,7 @@ Config: ${cfgSummary}.
 Scheda attuale: ${current}.
 ELENCO ESERCIZI (id:nome):\n${list}
 Rispondi SOLO con JSON valido, nessun testo extra:
-{"giorni":[{"n":"nome giorno","x":[{"i":<id numerico 0-399 dell'elenco>,"s":<serie 2-6>,"r":"reps es 8-12","t":<recupero secondi 30-180>}]}]}
+{"giorni":[{"n":"nome giorno","x":[{"i":<id numerico 0-${EX.length-1} dell'elenco>,"s":<serie 2-6>,"r":"reps es 8-12","t":<recupero secondi 30-180>}]}]}
 Regole: esattamente ${st.nd} giorni, 4-6 esercizi per giorno, id SOLO dall'elenco, rispetto attrezzi/livello/malsseri, massimizza la differenza dalla scheda attuale mantenendo bilanciamento dei gruppi muscolari.`;
   try{
     const reply=await askGeminiWithFallback(userApiKey,prompt);
@@ -1028,7 +1075,7 @@ async function commonsPhoto(q){
     }catch(e){return best.url;}
   }catch(e){console.warn('[FORMA] commonsPhoto:',e);return '';}
 }
-/* Aggiunta esercizio personalizzato: cerca nei 400, se assente lo genera con Gemini + foto web */
+/* Aggiunta esercizio personalizzato: cerca in tutta la libreria, se assente lo genera con Gemini + foto web */
 async function addCustomExercise(name){
   const found=findBestExercise(name);
   if(found){openModal(found.i);toast('"'+found.n+'" è già nella libreria!');return;}
@@ -1065,6 +1112,9 @@ Se il nome non è un esercizio reale usa comunque il campo più plausibile e met
     st.customEx=st.customEx||[];
     st.customEx.push(obj);
     mergeCustom();save();cfg();lib();
+    /* Gli esercizi creati con l'AI vengono scritti sul cloud SUBITO (fuori dal
+       ritardo dell'autosave di 12s): ricaricare o chiudere la pagina non li perde. */
+    if(currentUid&&window.FormaCloud&&window.FormaCloud.available()){try{window.FormaCloud.flushSave();}catch(e){}}
     $('#custom-q').value='';
     toast('✨ Esercizio "'+obj.n+'" aggiunto alla libreria'+(photo?' con foto dal web!':' (foto non trovata: uso placeholder).'));
     openModal(obj.i);
@@ -1156,7 +1206,12 @@ document.addEventListener('click',ev=>{
     if(m=='del')a.splice(k,1);
     else if(m=='chk')a[k].done=!a[k].done;
     else if(m=='ss')a[k].ss=!a[k].ss;
-    else if(m=='sets'){a[k].setsView=!a[k].setsView; a[k].sets=a[k].sets||[]; while(a[k].sets.length<(+a[k].s||0))a[k].sets.push({});}
+    else if(m=='setsplus'||m=='setsminus'){
+      a[k].s=Math.min(12,Math.max(1,(+a[k].s||3)+(m=='setsplus'?1:-1)));
+      a[k].sets=a[k].sets||[];
+      while(a[k].sets.length<(+a[k].s||0))a[k].sets.push({});
+      if(a[k].sets.length>(+a[k].s||0))a[k].sets.length=+a[k].s;
+    }
     else{const z=m=='up'?k-1:k+1;if(z>=0&&z<a.length)[a[k],a[z]]=[a[z],a[k]]}
     save();plan();
   }
@@ -1415,12 +1470,19 @@ function addChatMsg(text, who, persist = true){
 function findBestExercise(query){
   const q = query.toLowerCase().replace(/[^\w\sàèéìòù]/g, ' ').trim();
   if(!q) return null;
-  let exact = EX.find(e => e.n.toLowerCase().includes(q));
+  /* Esatti duplicati (stesso nome normalizzato) di esercizi già creati con l'AI:
+     in quel caso sì, "è già nella libreria". Un nome SIMILE ma diverso non deve
+     più essere bloccato dal match con un custom: l'AI crea il nuovo esercizio. */
+  const nq=normExName(query);
+  const dup=(st.customEx||[]).find(c=>normExName(c.n)===nq);
+  if(dup) return EX[dup.i]||dup;
+  let exact = EX.find(e => !e.custom && e.n.toLowerCase().includes(q));
   if(exact) return exact;
   const tokens = q.split(/\s+/).filter(w => w.length > 2 && !['con','alla','alle','per','del','gli','una','che','come','faccio'].includes(w));
   if(!tokens.length) return null;
   let best = null, bestScore = 0;
   EX.forEach(e => {
+    if(e.custom) return; // i custom non dirottano: gestiti solo dal controllo exact sopra
     const name = e.n.toLowerCase();
     let score = 0, hits = 0;
     tokens.forEach(t => { if(name.includes(t)){ score += t.length; hits++; } });
