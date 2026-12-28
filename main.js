@@ -153,6 +153,7 @@ function loadUserState(){
       onboarded:!!s.onboarded,
       migratedV17:!!s.migratedV17,
       verification:(s.verification&&typeof s.verification==='object')?Object.assign({done:false,hash:'',exp:0,attempts:0},s.verification):{done:false,hash:'',exp:0,attempts:0},
+      /* v17 hotfix: il codice in chiaro non deve mai stare nel profilo */
       consenso:(s.consenso&&typeof s.consenso==='object')?Object.assign({accessi:false,azioni:false,chat:false},s.consenso):{accessi:false,azioni:false,chat:false},
       telemetry:Array.isArray(s.telemetry)?s.telemetry:[],
       chatSessions:Array.isArray(s.chatSessions)?s.chatSessions:[],
@@ -164,6 +165,7 @@ function loadUserState(){
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
+  if(st.verification)delete st.verification.localCode;
   if(st.theme!=='auto') document.documentElement.setAttribute('data-theme',st.theme);
   else document.documentElement.removeAttribute('data-theme');
   /* Anti-duplicati nella libreria personale (stesso nome normalizzato) */
@@ -272,11 +274,14 @@ const save=()=>{
     return;
   }
   // Cloud only: ogni modifica viene accodata (max una scrittura ogni 12s) e
-  // scritta su Firestore in users/{uid}: la persistenza su cloud è PRO.
+  // scritta su Firestore in users/{uid}. v17: la persistenza vale per OGNI
+  // account — il flusso di attivazione (verifica email, ruolo, piano richiesto)
+  // avviene nella zona base e deve sopravvivere al reload. Le FUNZIONI Pro
+  // restano bloccate fino al codice (gate nelle singole sezioni).
   syncScheda();          // la scheda attiva resta sempre specchiata nell'archivio
   writeCustomWAL(); // gli esercizi creati con l'AI sono preziosi: registro locale sincrono
   const payload = currentPayload();
-  if(currentUid && isPro() && window.FormaCloud && window.FormaCloud.available()){
+  if(currentUid && window.FormaCloud && window.FormaCloud.available()){
     cloudData = payload;
     window.FormaCloud.queueSave(currentUid, { username: currentUser, email: cloudEmail, created: cloudCreated, data: payload });
   }
@@ -1712,7 +1717,7 @@ function calcCalories(){
 }
 ['#cal-sex','#cal-age','#cal-w','#cal-h','#cal-act','#cal-goal'].forEach(id=>$(id).addEventListener('input',()=>{
   calcCalories();
-  if(isPro()){
+  if(currentUser){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       sex: $('#cal-sex').value,
       age: +$('#cal-age').value || 28,
@@ -1743,7 +1748,7 @@ function calcWater(){
 }
 ['#wat-w','#wat-min','#wat-clim'].forEach(id=>$(id).addEventListener('input',()=>{
   calcWater();
-  if(isPro()){
+  if(currentUser){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       w: +$('#wat-w').value || 75,
       watMin: +$('#wat-min').value || 0,
@@ -1782,7 +1787,7 @@ function calcCardio(){
 }
 ['#crd-age','#crd-steps','#crd-goal'].forEach(id=>$(id).addEventListener('input',()=>{
   calcCardio();
-  if(isPro()){
+  if(currentUser){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       age: +$('#crd-age').value || 28,
       crdSteps: +$('#crd-steps').value || 7000,
@@ -1825,11 +1830,11 @@ function calc1RM(){
 }
 $('#rm-w').addEventListener('input',()=>{
   calc1RM();
-  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmW: +$('#rm-w').value || 60 }); if(isPro())save(); }
+  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmW: +$('#rm-w').value || 60 }); save(); }
 });
 $('#rm-r').addEventListener('input',()=>{
   calc1RM();
-  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmR: +$('#rm-r').value || 8 }); if(isPro())save(); }
+  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmR: +$('#rm-r').value || 8 }); save(); }
 });
 calc1RM();
 
@@ -3197,7 +3202,7 @@ function currentPayload(){
     pro:st.pro||{active:false,code:'',date:''}, corso:st.corso||{}, wGoal:st.wGoal||3,
     schede:Array.isArray(st.schede)?st.schede:[], schedaCur:st.schedaCur||'',
     role:st.role||'individuale', onboarded:!!st.onboarded, migratedV17:!!st.migratedV17,
-    verification:st.verification||{done:false,hash:'',exp:0,attempts:0},
+    verification:(()=>{const v=Object.assign({},st.verification||{done:false,hash:'',exp:0,attempts:0});delete v.localCode;return v;})(),
     consenso:st.consenso||{accessi:false,azioni:false,chat:false},
     telemetry:(st.telemetry||[]).slice(-TELEMETRY_MAX), chatSessions:(st.chatSessions||[]).slice(0,10),
     linkCode:st.linkCode||'', clients:Array.isArray(st.clients)?st.clients:[],
