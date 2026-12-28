@@ -653,7 +653,7 @@ const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
    con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
    riceve le richieste di abbonamento: sostituiscilo con quello reale.
    ============================================================================ */
-const AZIENDA_EMAIL='info@forma-metra.it'; // TODO proprietario: inserire l'email aziendale reale
+const AZIENDA_EMAIL='darwishsj26@gmail.com'; // TODO proprietario: inserire l'email aziendale reale
 const ROLES={
   coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
   allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},
