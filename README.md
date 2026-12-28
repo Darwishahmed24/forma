@@ -1,6 +1,39 @@
-# FORMA 400
+# FORMA 400 — Sistema METRA
 
-App fitness single-page: generatore di schede, 400 esercizi con **foto e video reali**, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta e AI Coach. Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
+App fitness single-page: generatore di schede, 400 esercizi con **foto e video reali**, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta, AI Coach, **Dashboard Progressi** (tonnellaggio, streak, grafici), **Modalità Allenamento** a schermo intero, **multi-scheda** e **Sistema METRA PRO** (corso di teoria + quiz + certificato + sincronizzazione cloud). Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
+
+---
+
+## FILE: cosa caricare su GitHub e cosa MAI
+
+**Sul repository vanno SOLO questi file/cartelle** (sono tutti pensati per il pubblico, nessun segreto dentro):
+
+| File / cartella | A cosa serve |
+|---|---|
+| `index.html` | Pagina e interfaccia |
+| `style.css` | Stili (tema chiaro/scuro, mobile) |
+| `main.js` | Logica dell'app + cloud sync. I codici PRO non ci sono in chiaro: solo i loro **hash SHA-256** (`PRO_HASHES`) |
+| `exercises.js` | Database dei 400 esercizi |
+| `corso.js` | Contenuti del Corso Sistema METRA (pubblico solo per chi ha PRO) |
+| `media.js` | Foto esercizi + segnaposto + video YouTube |
+| `manifest.json`, `sw.js`, `icons/` | App installabile (PWA) e funzionamento offline |
+| `ex/` | Le 507 foto degli esercizi |
+| `firestore.rules` | Regole di sicurezza Firestore (pubbliche di natura: proteggono i dati) |
+| `firebase-config.example.js` | Modello VUOTO per lo sviluppo locale |
+| `.github/workflows/deploy-pages.yml` | Deploy automatico: genera la config dal Secret |
+| `.gitignore`, `README.md`, `CREDITS-FOTO.txt` | Utility e documentazione |
+
+**MAI sul repository (sono i tuoi file privati / segreti):**
+
+| File | Perché mai |
+|---|---|
+| `firebase-config.js` (quello reale) | Contiene la config Firebase completa; deve esistere solo come Secret `FIREBASE_CONFIG` su GitHub — il deploy lo genera da solo |
+| `admin/` (ISTRUZIONI-PRO.txt + generatore-codici-pro.html) | Contiene i **10 codici PRO in chiaro** e il generatore di nuovi codici: chi li vede attiva il PRO gratis |
+| `*.zip` di consegna | Ridondanti nel repo e confusioni possibili |
+| La **chiave Gemini personale** (API AI Studio) | Non va mai nel codice né nei Secrets: si inserisce solo dentro l'app (Sezione AI Coach) |
+| Dati personali / screenshot clienti | Nulla di personale va in un repo pubblico |
+
+La cartella `admin/` è già esclusa da `.gitignore` come rete di sicurezza (vale con git da riga di comando; con l'upload web di GitHub **non** trascinarla mai nella pagina "Upload files").
 
 ---
 
@@ -35,7 +68,8 @@ Dalla Console del progetto (menu a sinistra):
 ### FASE 3 — Prepara il repository GitHub
 
 1. Crea il repository su https://github.com/new (es. `forma-400`), **pubblico**, senza README.
-2. Carica **tutti i file e le cartelle** di questo pacchetto con **Add file → Upload files** (trascina tutto), **TRANNE** la cartella nascosta `.github` (l'upload via web non la carica: si fa a mano al punto 3). Non caricare `firebase-config.js` se ce l'hai in locale (è in `.gitignore` comunque).
+2. Carica **tutti i file e le cartelle** di questo pacchetto con **Add file → Upload files** (trascina tutto), **TRANNE** la cartella nascosta `.github` (l'upload via web non la carica: si fa a mano al punto 3) e **TRANNE** la cartella `admin/` se la hai accanto (file privati: vedi tabella sopra). Non caricare `firebase-config.js` se ce l'hai in locale (è in `.gitignore` comunque).
+   - Le foto stanno nella cartella `ex/` della radice: `media.js` le cerca lì; se un file manca, l'app mostra un segnaposto e prova la radice del sito, senza mai mostrare l'icona "immagine rotta".
 3. Crea il workflow a mano (1 volta sola):
    - **Add file → Create new file**.
    - Nome esatto (digitandolo crea le cartelle): `.github/workflows/deploy-pages.yml`
@@ -95,22 +129,35 @@ python3 -m http.server 8000   # oppure: npx serve .
 
 `localhost` è già un dominio autorizzato in Firebase, quindi in locale funzionano registrazione e login Google.
 
+## Sistema METRA PRO (come funziona)
+
+- **Attivazione**: l'utente crea l'account e inserisce un codice (`METRA-XXXX-XXXX`) nel pannello PRO. Il codice non è memorizzato nel sito in chiaro: `main.js` contiene solo gli **hash SHA-256** (`PRO_HASHES`); l'hash del codice digitato viene confrontato lì. Nessuno può ricostruire un codice leggendo il sorgente.
+- **Cosa sblocca**: il **Corso Sistema METRA** (10 moduli: metodo, anatomia, biomeccanica, ipertrofia, forza, periodizzazione, recupero, postura, nutrizione, scheda su misura — con quiz per modulo e **certificato** finale), lo **Spazio Personale** completo e la **sincronizzazione cloud** multi-dispositivo.
+- **Nuovi codici**: si generano offline con `generatore-codici-pro.html` (pacchetto privato, NON sul repository), poi si aggiunge il loro hash alla lista `PRO_HASHES` in `main.js` e si carica il file aggiornato.
+- **Revoca**: togli l'hash del codice dalla lista `PRO_HASHES`.
+
 ## Struttura del progetto
 
 ```
 ├── index.html                  # Solo markup (UI)
-├── style.css                   # Tutti gli stili (tema chiaro/scuro)
+├── style.css                   # Tutti gli stili (tema chiaro/scuro, mobile)
 ├── exercises.js                # Database dei 400 esercizi (solo dati → window.FORMA_DB)
-├── media.js                    # Mappa esercizi → foto reali locali + link video YouTube
-├── main.js                     # Tutta la logica + Firebase Cloud Sync
-├── img/ex/                     # 107 FOTO REALI degli esercizi (verificate una a una)
-├── img/CREDITS-FOTO.txt        # Crediti fonti foto
+├── corso.js                    # Contenuti del Corso Sistema METRA (10 moduli + quiz + fonti)
+├── media.js                    # Foto esercizi in ex/ + segnaposto SVG + video YouTube
+├── main.js                     # Tutta la logica: schede, dashboard, workout, PRO (PRO_HASHES), Firebase Cloud Sync
+├── manifest.json               # Manifest PWA (app installabile)
+├── sw.js                       # Service worker (funzionamento offline)
+├── icons/                      # Icone PWA (192 / 512 / 512 maskable)
+├── ex/                         # Le 507 foto reali degli esercizi (400 numerate + 106 con nome + fallback)
+├── CREDITS-FOTO.txt            # Crediti fonti foto
 ├── firestore.rules             # Regole di sicurezza Firestore (da incollare in FASE 2)
 ├── firebase-config.example.js  # Modello per la config locale (da copiare)
 ├── firebase-config.js          # NON esiste nel repo: generato dal deploy
 ├── .github/workflows/deploy-pages.yml  # Deploy automatico su GitHub Pages
 └── .gitignore
 ```
+
+> La cartella `admin/` (istruzioni PRO + generatore codici) NON è parte del progetto pubblico: resta solo sul tuo computer, nel pacchetto privato.
 
 ## Come funziona la configurazione Firebase (importante)
 
@@ -129,21 +176,23 @@ FORMA 400 è pensato per essere usato da chiunque (in futuro anche con abbonamen
 - **Isolamento totale**: le regole `firestore.rules` garantiscono che un utente può leggere/scrivere **solo il proprio** documento.
 - **Nessun tracker, nessuna pubblicità, nessuna analisi**: Google Analytics resta disattivato; nessun servizio di terze parti oltre a Firebase (autenticazione/dati) e, per chi la attiva, Gemini.
 - **API key mai nel codice**: la configurazione Firebase vive solo nel Secret GitHub; la chiave Gemini di ogni utente vive solo nel suo profilo privato.
+- **Mai incollare la chiave Gemini nei Secrets di GitHub**: è una cosa diversa dalla configurazione Firebase (le chiavi AI Studio iniziano con `AQ.Ab8`, quelle Firebase con `AIzaSy`). Se una chiave Gemini finisce pubblicata, va **revocata subito** su https://aistudio.google.com (API keys → Elimina) e rigenerata: usala solo dentro l'app (Sezione 9).
 - La sessione di login (il "ricordami") è gestita da Firebase Auth nel browser: è l'unica cosa che resta in locale, e non contiene dati.
 - I vecchi dati salvati nel browser dalle versioni precedenti vengono migrati automaticamente sul cloud al primo login e poi rimossi.
-- Le foto degli esercizi sono **file locali** del sito (nessuna CDN esterna che può sparire) con crediti in `img/CREDITS-FOTO.txt`.
+- Le foto degli esercizi sono **file locali** del sito (nessuna CDN esterna che può sparire) con crediti in `CREDITS-FOTO.txt`.
 
 ## Risoluzione problemi (messaggi dell'app → causa → cura)
 
 | Messaggio / sintomo | Causa | Cura |
 |---|---|---|
 | "Sync cloud non configurata…" alla registrazione | `firebase-config.js` non caricato su quell'indirizzo | Se sei **in locale**: crea `firebase-config.js` (vedi Sviluppo locale) e usa un server locale. Se sei **sul sito pubblicato**: FASE 3 punti 3-5 (workflow, Secret `FIREBASE_CONFIG`, Pages → GitHub Actions) |
-| "Config Firebase non valida: controlla il Secret FIREBASE_CONFIG" | apiKey/appId errati nel Secret | Ricopia l'oggetto firebaseConfig dalla Console (FASE 1 punto 4) e aggiorna il Secret |
+| "Config Firebase non valida: controlla il Secret FIREBASE_CONFIG" | Nel Secret c'è solo una apiKey o addirittura la chiave di AI Studio/Gemini (inizia con `AQ.Ab8`): è la chiave sbagliata | Nel Secret incolla l'oggetto firebaseConfig **completo** (dalla `{` alla `}`) copiato dalla Console Firebase (FASE 1 punto 4) |
 | "Firebase Authentication non ha il provider Email/Password attivo" | Provider non attivato | FASE 2 punto 1 |
 | "Questa email/username è già registrata" | Account esistente | Passa alla scheda "Accedi" |
 | "Questo dominio non è autorizzato" (login Google) | Dominio mancante in Firebase | FASE 2 punto 2: aggiungi `TUOUTENTE.github.io` |
 | "⛔ Firestore rifiuta la scrittura/lettura" | Regole non pubblicate | FASE 2 punto 3: incolla `firestore.rules` → Pubblica |
-| Foto degli esercizi non visibili | Cartella `img/ex` non caricata su GitHub | Ricarica la cartella `img/` completa con Upload files |
+| Foto degli esercizi non visibili / segnaposto "FORMA 400" | Le foto non sono su GitHub (o solo in parte) | `media.js` cerca le foto in `ex/` **e** nella radice del sito: carica i .jpg che mancano in uno di questi posti. Le foto che mancano mostrano un segnaposto: non è un errore bloccante |
+| Il sito mostra una VECCHIA versione dopo l'upload (stile o file mancanti) | Il workflow non è partito: file `.github/workflows/deploy-pages.yml` corrotto (es. riga `branches:` rovinata) oppure run rossa in Actions | Apri il file nel repo e verifica le righe `branches:` / `- main`; poi controlla la spunta verde nella tab Actions |
 | Actions rossa "Secret FIREBASE_CONFIG non impostato" | Secret mancante/vuoto | FASE 3 punto 4 |
 | Actions rossa "Trovata una chiave API hardcoded" | Qualcuno ha committato una chiave nel codice | Rimuovila, ruotala su Google Cloud, usa il Secret |
 | "⚠️ Fallback su database locale" (dieta AI) | Chiave Gemini assente/scaduta | Sezione 9 → Registra API Gemini |

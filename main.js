@@ -579,7 +579,7 @@ function renderDash(){
     </div>
     <div class="dash-grid">
       <div class="dash-card"><h4>📊 Tonnellaggio per sessione (ultime 12)</h4>${vols.length?svgBars(vols,volLbl):'<p class="mu">Concludi e salva un allenamento per iniziare a vedere i progressi.</p>'}</div>
-      <div class="dash-card"><h4>⚖️ Peso corporeo</h4>${wVals.length>1?svgLine(wVals,wLbls):'<p class="mu">Registra almeno due pesate nell\\'Area Personale per il grafico.</p>'}</div>
+      <div class="dash-card"><h4>⚖️ Peso corporeo</h4>${wVals.length>1?svgLine(wVals,wLbls):'<p class="mu">Registra almeno due pesate nell\'Area Personale per il grafico.</p>'}</div>
       <div class="dash-card"><h4>🏆 Primati personali (registro massimali)</h4>${prs.length?`<div class="rm-list">${prs.map(i=>`<div class="rm-item"><div><b>${EX[i].n}</b><div class="mu" style="font-size:11px">${st.rmRecords[i].w} kg × ${st.rmRecords[i].r} reps${st.rmRecords[i].date?' • '+esc(st.rmRecords[i].date):''}</div></div><b style="color:var(--pri)">${st.rmRecords[i].rm} kg</b></div>`).join('')}</div>`:'<p class="mu">Registra un massimale (dal modal esercizio o dal calcolatore 1RM) per costruire la tua classifica PR.</p>'}</div>
     </div>
     <div class="mn" style="margin-top:14px">
@@ -672,9 +672,9 @@ function woNext(salva){
    I contenuti sono in corso.js (window.FORMA_CORSO), le fonti citate per modulo.
    ============================================================================ */
 function renderCourse(){
-  if(!isPro())return; // il contenuto del corso esiste nel DOM solo per gli utenti PRO
-  const C=window.FORMA_CORSO; if(!C)return;
   const body=$('#corso-body'); if(!body)return;
+  if(!isPro()){ body.innerHTML=''; body.style.display='none'; return; } // niente contenuto nel DOM senza PRO
+  const C=window.FORMA_CORSO; if(!C)return;
   const tot=C.moduli.length;
   const done=C.moduli.filter(m=>st.corso&&st.corso[m.id]&&st.corso[m.id].done).length;
   const pct=Math.round(done/tot*100);
@@ -1402,7 +1402,7 @@ function setsTableHTML(r,k,e){
       ${rec?`<span class="mu" style="font-size:12px">1RM registrato: <b>${rec.rm} kg</b></span>`:''}
     </div>
     <table class="sets-tbl">
-      <thead><tr><th>#</th><th>Carico (kg)</th><th>Reps</th><th>Suggerito (1RM)</th></tr></thead>
+      <thead><tr><th>#</th><th>Carico (kg)</th><th>Reps</th><th><span class="sg-full">Suggerito (1RM)</span><span class="sg-short">Sug (kg×reps)</span></th></tr></thead>
       <tbody>
         ${Array.from({length:n},(_,j)=>{
           const sv=r.sets[j]||{};
@@ -1410,7 +1410,7 @@ function setsTableHTML(r,k,e){
           return `<tr><td>${j+1}ª</td>
             <td><input type="number" min="0" step="0.5" placeholder="—" value="${esc(sv.w??'')}" data-fsw="w" data-r="${k}" data-sj="${j}"></td>
             <td><input type="number" min="0" placeholder="—" value="${esc(sv.reps??'')}" data-fsr="reps" data-r="${k}" data-sj="${j}"></td>
-            <td class="mu">${sg?`<b>${sg.kg} kg × ${sg.reps}</b>`:'—'}</td></tr>`;
+            <td class="mu">${sg?`<b class="sg-full">${sg.kg} kg × ${sg.reps}</b><b class="sg-short">${sg.kg}×${sg.reps}</b>`:'—'}</td></tr>`;
         }).join('')}
       </tbody>
     </table>

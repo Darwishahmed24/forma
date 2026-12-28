@@ -1,114 +1,133 @@
-CREDITI FOTO - FORMA 400
-=========================
-Le foto degli esercizi provengono dal web (motori di ricerca immagini),
-sono state verificate una per una (foto reale + esercizio corretto) e
-ottimizzate per l'app. Uso dimostrativo; se sei il titolare di una foto
-e vuoi rimozione o credito diverso, apri una issue nel repository.
+CREDITS FOTO - FORMA 400 / Sistema METRA
+=========================================
 
-img/ex/bench-1.jpg  [A]  — man pressing barbell while lying on bench
-img/ex/bench-2.jpg  [A]  — man pressing barbell on bench in gym
-img/ex/bench-3.jpg  [A]  — man performing barbell bench press on bench with text overlay
-img/ex/bridge-1.jpg  [A]  — Woman doing barbell hip thrust on bench.
-img/ex/bridge-2.jpg  [A]  — woman performing barbell hip thrust against bench
-img/ex/bridge-3.jpg  [A]  — woman performing glute bridge on pink studio floor.
-img/ex/cablerow-1.jpg  [A]  — man doing seated cable row
-img/ex/cablerow-2.jpg  [A]  — muscular tattooed man performing seated cable row in gym
-img/ex/cablerow-3.jpg  [A]  — Man seated pulling cable row handle
-img/ex/calf-1.jpg  [A]  — man performing standing calf raise on weight plates
-img/ex/calf-2.jpg  [A]  — Man on block doing standing calf raise
-img/ex/calf-3.jpg  [A]  — Man standing on toes performing calf raises
-img/ex/crunch-1.jpg  [A]  — Woman on floor doing abdominal crunch exercise
-img/ex/crunch-2.jpg  [A]  — woman doing abdominal crunches on blue mat
-img/ex/crunch-3.jpg  [A]  — Women doing abdominal crunches on exercise mats indoors
-img/ex/curl-1.jpg  [A]  — man doing dumbbell biceps curl in gym
-img/ex/curl-2.jpg  [A]  — man holding dumbbells doing biceps curls
-img/ex/curl-3.jpg  [A]  — man doing dumbbell biceps curls in gym
-img/ex/dip-1.jpg  [A]  — Man doing dips on parallel bars in gym
-img/ex/dip-2.jpg  [A]  — muscular man performing dips on parallel bars in gym
-img/ex/dip-3.jpg  [A]  — man performing dips on red parallel bars outdoors
-img/ex/dragon-1.jpg  [A]  — man holding straight-body dragon flag with band assistance
-img/ex/dragon-2.jpg  [A]  — man doing dragon flag holding bench with text overlay
-img/ex/dragon-3.jpg  [A]  — man doing dragon flag on bench in gym
-img/ex/frontlever-1.jpg  [A]  — man holding front lever on pull-up bar
-img/ex/frontlever-2.jpg  [A]  — Man holding horizontal front lever on pull-up bar.
-img/ex/frontlever-3.jpg  [A]  — person holding front lever on pull-up bar outdoors
-img/ex/handstand-1.jpg  [A]  — woman doing handstand push-ups against wall board
-img/ex/handstand-2.jpg  [A]  — woman performing wall handstand progression steps
-img/ex/handstand-3.jpg  [A]  — woman doing headstand push-up on mat against wall
-img/ex/hangknee-1.jpg  [A]  — man raising knees while hanging from bar.
-img/ex/hangknee-2.jpg  [A]  — man hanging from bar with raised knees outdoors
-img/ex/hinge-1.jpg  [A]  — Man gripping loaded barbell preparing deadlift at outdoor event.
-img/ex/hinge-2.jpg  [A]  — man gripping barbell bent over preparing deadlift in gym.
-img/ex/hinge-3.jpg  [A]  — man gripping barbell preparing to deadlift in gym.
-img/ex/hollow-1.jpg  [A]  — Man holding hollow body position on floor.
-img/ex/hollow-2.jpg  [A]  — Man performing hollow body hold on orange mat
-img/ex/hollow-3.jpg  [A]  — man holding hollow body position with legs raised
-img/ex/incline-1.jpg  [A]  — man pressing dumbbells on inclined bench
-img/ex/incline-2.jpg  [A]  — Man pressing dumbbells on incline bench.
-img/ex/incline-3.jpg  [A]  — man doing incline dumbbell bench press on inclined bench
-img/ex/invrow-1.jpg  [A]  — man performing one-arm suspension trainer row, body horizontal
-img/ex/invrow-2.jpg  [A]  — man doing horizontal row hanging from suspension straps
-img/ex/invrow-3.jpg  [A]  — man pulling chest up to bar at angle
-img/ex/jump-1.jpg  [A]  — woman jumping onto box in gym
-img/ex/jump-2.jpg  [A]  — Woman landing box jump on wooden plyo box.
-img/ex/jump-3.jpg  [A]  — Woman mid-air performing box jump in gym.
-img/ex/latpull-1.jpg  [A]  — Woman performing lat pulldown on cable machine.
-img/ex/latpull-2.jpg  [A]  — woman performing lat pulldown at gym
-img/ex/latpull-3.jpg  [A]  — Woman performing lat pulldown at gym
-img/ex/legcurl-1.jpg  [A]  — muscular man performing lying leg curl on gym machine
-img/ex/legcurl-2.jpg  [A]  — man sitting on leg curl machine in gym
-img/ex/legext-1.jpg  [A]  — Man extending legs on leg extension machine in gym.
-img/ex/legext-2.jpg  [A]  — muscular man performing leg extension on machine
-img/ex/legraise-1.jpg  [A]  — man hanging from bar with legs raised
-img/ex/legraise-2.jpg  [A]  — man doing hanging leg raises on outdoor pull-up bar
-img/ex/lsit-1.jpg  [A]  — man holding L-sit on parallel bars outdoors
-img/ex/lsit-2.jpg  [A]  — Man holding L-sit outdoors on wooden post.
-img/ex/lunge-1.jpg  [A]  — woman doing dumbbell lunge in gym
-img/ex/lunge-2.jpg  [A]  — woman doing dumbbell lunge
-img/ex/lunge-3.jpg  [A]  — Woman doing barbell split squat in gym rack.
-img/ex/muscleup-1.jpg  [A]  — man performing muscle-up on bar in gym
-img/ex/muscleup-2.jpg  [A]  — woman doing muscle-up transition on bar in gym
-img/ex/muscleup-3.jpg  [A]  — man performing muscle-up transition on bar
-img/ex/ohe-1.jpg  [A]  — seated man doing single-arm overhead dumbbell triceps extension
-img/ex/ohe-2.jpg  [A]  — man doing overhead dumbbell triceps extension on incline bench.
-img/ex/pike-1.jpg  [A]  — man in downward dog pike position on pavement
-img/ex/pike-2.jpg  [A]  — man doing pike push-up with hips raised
-img/ex/pike-3.jpg  [A]  — man doing pike push-ups with feet on box
-img/ex/pistol-1.jpg  [A]  — man on one leg doing pistol squat
-img/ex/pistol-2.jpg  [A]  — man performing pistol squat on one leg
-img/ex/pistol-3.jpg  [A]  — Man performing pistol squat with one leg extended
-img/ex/planche-1.jpg  [A]  — man holding horizontal planche on gymnastic rings indoors
-img/ex/planche-2.jpg  [A]  — Man holding straddle planche on bars.
-img/ex/plank-1.jpg  [A]  — Woman holding forearm plank on blue gym mat
-img/ex/plank-2.jpg  [A]  — woman holding forearm plank in gym.
-img/ex/plank-3.jpg  [A]  — woman holding high plank on hands on mat
-img/ex/press-1.jpg  [A]  — man pressing barbell overhead in gym
-img/ex/press-2.jpg  [A]  — man overhead pressing barbell in gym
-img/ex/press-3.jpg  [A]  — man pressing barbell overhead standing
-img/ex/pull-1.jpg  [A]  — man doing pull-up on outdoor bar, blue sky.
-img/ex/pull-2.jpg  [A]  — man doing pull-ups on outdoor bar
-img/ex/pull-3.jpg  [A]  — man hanging from outdoor pull-up bar in park.
-img/ex/push-1.jpg  [A]  — older man doing push-ups on floor
-img/ex/push-2.jpg  [A]  — man doing push-ups on white floor
-img/ex/push-3.jpg  [A]  — Man doing push-ups on gym floor
-img/ex/pushdown-1.jpg  [A]  — man doing rope triceps pushdown on cable machine
-img/ex/pushdown-2.jpg  [A]  — man doing triceps pushdown on cable machine in gym.
-img/ex/pushdown-3.jpg  [A]  — Man doing rope triceps pushdown at gym.
-img/ex/raise-1.jpg  [A]  — man doing lateral dumbbell raises while another watches.
-img/ex/raise-2.jpg  [A]  — man performing lateral dumbbell raises in gym
-img/ex/row-1.jpg  [A]  — man doing bent-over barbell row in gym
-img/ex/row-2.jpg  [A]  — man performing bent-over barbell row in gym
-img/ex/shrug-1.jpg  [A]  — Man doing barbell shrugs with heavy barbell
-img/ex/shrug-2.jpg  [A]  — Man doing barbell shrugs on Smith machine.
-img/ex/squat-1.jpg  [A]  — woman with barbell on back preparing to squat
-img/ex/squat-2.jpg  [A]  — woman performing barbell back squat in gym
-img/ex/squat-3.jpg  [A]  — woman performing barbell back squat in gym
-img/ex/superman-1.jpg  [A]  — man performing back extension on hyperextension bench in gym
-img/ex/superman-2.jpg  [A]  — man performing back extension on hyperextension bench
-img/ex/superman-3.jpg  [A]  — Person performing back extension on hyperextension bench
-img/ex/swing-1.jpg  [A]  — man demonstrating kettlebell swing two positions
-img/ex/swing-2.jpg  [A]  — man swinging kettlebell at chest height in gym
-img/ex/swing-3.jpg  [A]  — Man swinging kettlebell outdoors in park.
-img/ex/generic-1.jpg  [A]  — people training with kettlebells at gym outdoors
-img/ex/generic-2.jpg  [A]  — people lifting dumbbells in gym training
-img/ex/generic-3.jpg  [A]  — Woman lifting barbell while trainer watches in gym
+Le foto degli esercizi usate dall'app stanno nella cartella ex/ e sono
+divise in due gruppi.
+
+1) FOTO NUMERATE (ex/e001.jpg ... ex/e400.jpg)
+----------------------------------------------
+Immagini di a film stock raccolte via motore di ricerca immagini,
+ottimizzate (800x600, JPEG q80) e ritagliate con formato unificato 4:3.
+Uso riservato all'app FORMA 400 (progetto personale).
+Per uso pubblico, sostituire con immagini con licenza chiara
+(es. Wikimedia Commons).
+
+2) FOTO CON NOME (ex/bench-1.jpg, ex/squat-1.jpg, ex/pull-1.jpg, ...)
+---------------------------------------------------------------------
+Provengono dal web (motori di ricerca immagini), sono state verificate
+una per una (foto reale + esercizio corretto) e ottimizzate per l'app.
+Uso dimostrativo; se sei il titolare di una foto e vuoi rimozione o
+credito diverso, apri una issue nel repository.
+
+Elenco descrizioni foto con nome:
+ex/bench-1.jpg  [A]  — man pressing barbell while lying on bench
+ex/bench-2.jpg  [A]  — man pressing barbell on bench in gym
+ex/bench-3.jpg  [A]  — man performing barbell bench press on bench with text overlay
+ex/bridge-1.jpg  [A]  — Woman doing barbell hip thrust on bench.
+ex/bridge-2.jpg  [A]  — woman performing barbell hip thrust against bench
+ex/bridge-3.jpg  [A]  — woman performing glute bridge on pink studio floor.
+ex/cablerow-1.jpg  [A]  — man doing seated cable row
+ex/cablerow-2.jpg  [A]  — muscular tattooed man performing seated cable row in gym
+ex/cablerow-3.jpg  [A]  — Man seated pulling cable row handle
+ex/calf-1.jpg  [A]  — man performing standing calf raise on weight plates
+ex/calf-2.jpg  [A]  — Man on block doing standing calf raise
+ex/calf-3.jpg  [A]  — Man standing on toes performing calf raises
+ex/crunch-1.jpg  [A]  — Woman on floor doing abdominal crunch exercise
+ex/crunch-2.jpg  [A]  — woman doing abdominal crunches on blue mat
+ex/crunch-3.jpg  [A]  — Women doing abdominal crunches on exercise mats indoors
+ex/curl-1.jpg  [A]  — man doing dumbbell biceps curl in gym
+ex/curl-2.jpg  [A]  — man holding dumbbells doing biceps curls
+ex/curl-3.jpg  [A]  — man doing dumbbell biceps curls in gym
+ex/dip-1.jpg  [A]  — Man doing dips on parallel bars in gym
+ex/dip-2.jpg  [A]  — muscular man performing dips on parallel bars in gym
+ex/dip-3.jpg  [A]  — man performing dips on red parallel bars outdoors
+ex/dragon-1.jpg  [A]  — man holding straight-body dragon flag with band assistance
+ex/dragon-2.jpg  [A]  — man doing dragon flag holding bench with text overlay
+ex/dragon-3.jpg  [A]  — man doing dragon flag on bench in gym
+ex/frontlever-1.jpg  [A]  — man holding front lever on pull-up bar
+ex/frontlever-2.jpg  [A]  — Man holding horizontal front lever on pull-up bar.
+ex/frontlever-3.jpg  [A]  — person holding front lever on pull-up bar outdoors
+ex/handstand-1.jpg  [A]  — woman doing handstand push-ups against wall board
+ex/handstand-2.jpg  [A]  — woman performing wall handstand progression steps
+ex/handstand-3.jpg  [A]  — woman doing headstand push-up on mat against wall
+ex/hangknee-1.jpg  [A]  — man raising knees while hanging from bar.
+ex/hangknee-2.jpg  [A]  — man hanging from bar with raised knees outdoors
+ex/hinge-1.jpg  [A]  — Man gripping loaded barbell preparing deadlift at outdoor event.
+ex/hinge-2.jpg  [A]  — man gripping barbell bent over preparing deadlift in gym.
+ex/hinge-3.jpg  [A]  — man gripping barbell preparing to deadlift in gym.
+ex/hollow-1.jpg  [A]  — Man holding hollow body position on floor.
+ex/hollow-2.jpg  [A]  — Man performing hollow body hold on orange mat
+ex/hollow-3.jpg  [A]  — man holding hollow body position with legs raised
+ex/incline-1.jpg  [A]  — man pressing dumbbells on inclined bench
+ex/incline-2.jpg  [A]  — Man pressing dumbbells on incline bench.
+ex/incline-3.jpg  [A]  — man doing incline dumbbell bench press on inclined bench
+ex/invrow-1.jpg  [A]  — man performing one-arm suspension trainer row, body horizontal
+ex/invrow-2.jpg  [A]  — man doing horizontal row hanging from suspension straps
+ex/invrow-3.jpg  [A]  — man pulling chest up to bar at angle
+ex/jump-1.jpg  [A]  — woman jumping onto box in gym
+ex/jump-2.jpg  [A]  — Woman landing box jump on wooden plyo box.
+ex/jump-3.jpg  [A]  — Woman mid-air performing box jump in gym.
+ex/latpull-1.jpg  [A]  — Woman performing lat pulldown on cable machine.
+ex/latpull-2.jpg  [A]  — woman performing lat pulldown at gym
+ex/latpull-3.jpg  [A]  — Woman performing lat pulldown at gym
+ex/legcurl-1.jpg  [A]  — muscular man performing lying leg curl on gym machine
+ex/legcurl-2.jpg  [A]  — man sitting on leg curl machine in gym
+ex/legext-1.jpg  [A]  — Man extending legs on leg extension machine in gym.
+ex/legext-2.jpg  [A]  — muscular man performing leg extension on machine
+ex/legraise-1.jpg  [A]  — man hanging from bar with legs raised
+ex/legraise-2.jpg  [A]  — man doing hanging leg raises on outdoor pull-up bar
+ex/lsit-1.jpg  [A]  — man holding L-sit on parallel bars outdoors
+ex/lsit-2.jpg  [A]  — Man holding L-sit outdoors on wooden post.
+ex/lunge-1.jpg  [A]  — woman doing dumbbell lunge in gym
+ex/lunge-2.jpg  [A]  — woman doing dumbbell lunge
+ex/lunge-3.jpg  [A]  — Woman doing barbell split squat in gym rack.
+ex/muscleup-1.jpg  [A]  — man performing muscle-up on bar in gym
+ex/muscleup-2.jpg  [A]  — woman doing muscle-up transition on bar in gym
+ex/muscleup-3.jpg  [A]  — man performing muscle-up transition on bar
+ex/ohe-1.jpg  [A]  — seated man doing single-arm overhead dumbbell triceps extension
+ex/ohe-2.jpg  [A]  — man doing overhead dumbbell triceps extension on incline bench.
+ex/pike-1.jpg  [A]  — man in downward dog pike position on pavement
+ex/pike-2.jpg  [A]  — man doing pike push-up with hips raised
+ex/pike-3.jpg  [A]  — man doing pike push-ups with feet on box
+ex/pistol-1.jpg  [A]  — man on one leg doing pistol squat
+ex/pistol-2.jpg  [A]  — man performing pistol squat on one leg
+ex/pistol-3.jpg  [A]  — Man performing pistol squat with one leg extended
+ex/planche-1.jpg  [A]  — man holding horizontal planche on gymnastic rings indoors
+ex/planche-2.jpg  [A]  — Man holding straddle planche on bars.
+ex/plank-1.jpg  [A]  — Woman holding forearm plank on blue gym mat
+ex/plank-2.jpg  [A]  — woman holding forearm plank in gym.
+ex/plank-3.jpg  [A]  — woman holding high plank on hands on mat
+ex/press-1.jpg  [A]  — man pressing barbell overhead in gym
+ex/press-2.jpg  [A]  — man overhead pressing barbell in gym
+ex/press-3.jpg  [A]  — man pressing barbell overhead standing
+ex/pull-1.jpg  [A]  — man doing pull-up on outdoor bar, blue sky.
+ex/pull-2.jpg  [A]  — man doing pull-ups on outdoor bar
+ex/pull-3.jpg  [A]  — man hanging from outdoor pull-up bar in park.
+ex/push-1.jpg  [A]  — older man doing push-ups on floor
+ex/push-2.jpg  [A]  — man doing push-ups on white floor
+ex/push-3.jpg  [A]  — Man doing push-ups on gym floor
+ex/pushdown-1.jpg  [A]  — man doing rope triceps pushdown on cable machine
+ex/pushdown-2.jpg  [A]  — man doing triceps pushdown on cable machine in gym.
+ex/pushdown-3.jpg  [A]  — Man doing rope triceps pushdown at gym.
+ex/raise-1.jpg  [A]  — man doing lateral dumbbell raises while another watches.
+ex/raise-2.jpg  [A]  — man performing lateral dumbbell raises in gym
+ex/row-1.jpg  [A]  — man doing bent-over barbell row in gym
+ex/row-2.jpg  [A]  — man performing bent-over barbell row in gym
+ex/shrug-1.jpg  [A]  — Man doing barbell shrugs with heavy barbell
+ex/shrug-2.jpg  [A]  — Man doing barbell shrugs on Smith machine.
+ex/squat-1.jpg  [A]  — woman with barbell on back preparing to squat
+ex/squat-2.jpg  [A]  — woman performing barbell back squat in gym
+ex/squat-3.jpg  [A]  — woman performing barbell back squat in gym
+ex/superman-1.jpg  [A]  — man performing back extension on hyperextension bench in gym
+ex/superman-2.jpg  [A]  — man performing back extension on hyperextension bench
+ex/superman-3.jpg  [A]  — Person performing back extension on hyperextension bench
+ex/swing-1.jpg  [A]  — man demonstrating kettlebell swing two positions
+ex/swing-2.jpg  [A]  — man swinging kettlebell at chest height in gym
+ex/swing-3.jpg  [A]  — Man swinging kettlebell outdoors in park.
+ex/generic-2.jpg  [A]  — people lifting dumbbells in gym training
+ex/generic-3.jpg  [A]  — Woman lifting barbell while trainer watches in gym
+
+3) FALLBACK
+-----------
+ex/generic-1.jpg: immagine generica di fallback (tan fantastico).
+Se una foto manca, media.js mostra un segnaposto SVG "FORMA 400".

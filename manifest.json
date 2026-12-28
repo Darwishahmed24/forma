@@ -1,0 +1,17 @@
+{
+  "name": "FORMA — Schede, Progressi & AI Coach",
+  "short_name": "FORMA",
+  "description": "Sistema METRA: genera schede su misura tra oltre 400 esercizi, misura tonnellaggio e PR, segui progressi e dieta. Il metodo e lo strumento in un'unica app.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0F1426",
+  "theme_color": "#141A33",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,6 +1,14 @@
 # Config Firebase locale (generata dal workflow in produzione, MAI committare)
 firebase-config.js
 
+# PRIVATO — MAI sul repository (codici PRO in chiaro + generatore)
+admin/
+*codici*.txt
+*codici*.json
+
+# Pacchetti di consegna (non servono nel repo)
+*.zip
+
 # Sistema
 .DS_Store
 Thumbs.db
