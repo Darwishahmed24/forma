@@ -440,10 +440,16 @@ function startEmailVerification(){
   st.verification={done:false,hash:sha256hex(code),exp,attempts:0,localCode:code};
   save();
   /* Documento per l'amministratore (sola lettura da Console Firebase, fuori
-     dalle regole client): contiene il codice da inviare dall'email aziendale. */
+     dalle regole client): contiene il codice da inviare dall'email aziendale.
+     Il fallimento è SEGNALE AD ALTO VOCE: senza questo documento il codice
+     non è leggibile da nessuno (nel profilo esiste solo l'hash). */
   if(window.FormaCloud&&window.FormaCloud.available()){
     window.FormaCloud.createVerification(currentUid,{code,email:cloudEmail||currentUser,username:currentUser,exp:new Date(exp).toISOString(),createdAt:new Date().toISOString()})
-      .catch(e=>console.warn('[FORMA] createVerification:',e));
+      .then(()=>toast('📨 Codice di verifica registrato sul cloud: l\'amministratore lo legge nella raccolta "verifications"'))
+      .catch(e=>{
+        console.warn('[FORMA] createVerification:',e);
+        toast('⚠️ Codice NON registrato sul cloud (regole Firestore?): pubblica le regole v17 e ripremi "Genera / rinvia richiesta". Dettagli in console (F12).');
+      });
   }
   renderObVerify();
   /* Email di richiesta al gestore: lui risponde dall'indirizzo aziendale col codice */
@@ -451,7 +457,7 @@ function startEmailVerification(){
   toast('📧 Richiesta di verifica preparata: attendi il codice dall\'email aziendale');
 }
 function checkVerificationCode(){
-  const inp=$('#ob-code');
+  const inp=$('#ob-verify-code');
   const v=st.verification||{};
   const status=$('#ob-verify-status');
   const code=String(inp&&inp.value||'').trim();
@@ -777,7 +783,7 @@ const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
    con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
    riceve le richieste di abbonamento: sostituiscilo con quello reale.
    ============================================================================ */
-const AZIENDA_EMAIL='darwishsj26@gmail.com'; // TODO proprietario: inserire l'email aziendale reale
+const AZIENDA_EMAIL='info@forma-metra.it'; // TODO proprietario: inserire l'email aziendale reale
 const ROLES={
   coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
   allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},

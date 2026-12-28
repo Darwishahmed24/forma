@@ -138,6 +138,7 @@
     <div class="fl">
       <div class="fl-top">
         <input id="q" type="search" placeholder="🔍 Cerca tra gli esercizi (es. crossfit, thruster, clean, muscle up, planche...)" aria-label="Cerca">
+        <button class="chip" id="cf-filter">🔥 CrossFit (<span id="cf-cnt">50</span>)</button>
         <button class="chip" id="fav-filter">♥ Preferiti (<span id="fav-cnt">0</span>)</button>
         <button class="chip" id="reset-filters">Azzera filtri</button>
       </div>
@@ -742,7 +743,7 @@
       <div id="ob-verify-local" class="pi-card" style="display:none;margin-bottom:12px"></div>
       <div id="ob-verify-noacc" style="display:none;margin-bottom:12px" class="pi-card">🔒 Il codice viene legato al tuo account: prima <b>crea l'account</b> (Registrati), poi torna qui.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input id="ob-code" type="text" inputmode="numeric" maxlength="6" placeholder="Codice a 6 cifre" style="width:170px;text-align:center;letter-spacing:.25em;font-weight:800;font-size:16px">
+        <input id="ob-verify-code" type="text" inputmode="numeric" maxlength="6" placeholder="Codice a 6 cifre" style="width:170px;text-align:center;letter-spacing:.25em;font-weight:800;font-size:16px">
         <button class="btn" id="ob-verify-check">✅ Verifica codice</button>
         <button class="chip" id="ob-verify-start">📧 Genera / rinvia richiesta</button>
       </div>
