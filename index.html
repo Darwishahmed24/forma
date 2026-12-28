@@ -9,21 +9,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#141A33">
 </head>
 <body>
 <header>
   <div class="w">
-    <div class="logo">FORMA <span id="ex-count">400 ESERCIZI</span></div>
+    <div class="logo">FORMA <span id="ex-count">400 ESERCIZI</span><span id="pro-badge" style="display:none" class="pro-badge">⭐ PRO</span></div>
     <nav>
       <a href="#crea">Genera</a>
       <a href="#esercizi">Libreria</a>
       <a href="#scheda">Scheda <b id="nav-badge" style="color:var(--pri)"></b></a>
+      <a href="#progressi">Progressi</a>
       <a href="#calorie">Calorie</a>
       <a href="#acqua">Acqua</a>
       <a href="#cardio">Cardio</a>
       <a href="#strumenti">1RM</a>
       <a href="#pesate">Area Personale</a>
       <a href="#ai-coach">AI Coach</a>
+      <a href="#metodo" class="nav-pro">⭐ Corso METRA</a>
+      <button class="pro-btn" id="pro-btn" title="Attiva il Sistema METRA PRO con il tuo codice">⭐ PRO</button>
       <button class="auth-pill" id="auth-btn" title="Accedi al tuo spazio personale">🔒 Accedi</button>
       <button class="icon-btn" id="theme-btn" title="Cambia tema chiaro/scuro" aria-label="Cambia tema">🌓</button>
     </nav>
@@ -39,6 +44,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:10px">
         <a class="btn" href="#crea">⚡ Genera la scheda</a>
         <a class="btn o" href="#esercizi">📖 Esplora <span class="exn">400</span> esercizi</a>
+        <a class="btn o" href="#metodo" id="hero-pro-chip">⭐ Sistema METRA: il metodo + lo strumento</a>
       </div>
       <div class="hero-stats">
         <div><b class="exn">400</b><span>Esercizi con foto e video reali</span></div>
@@ -272,11 +278,21 @@
     <div id="personal-lock" class="auth-gate" style="display:none">
       <div style="font-size:42px">🔐</div>
       <h3>Area Personale Protetta</h3>
-      <p class="mu" style="max-width:34em;margin:0">L'interfaccia pubblica consente di esplorare i <span class="exn">400</span> esercizi e usare i calcolatori. I tuoi dati vivono sul <b>cloud</b>: accedi con email/password o Google da qualsiasi dispositivo e ritrovi <b>pesate</b>, <b>misurazioni</b> e <b>storico progressi</b> sempre aggiornati. Senza account le modifiche non vengono salvate.</p>
+      <p class="mu" style="max-width:34em;margin:0">Accedi o attiva il <b>Sistema METRA PRO</b> per pesate, storico e sincronizzazione cloud su ogni dispositivo.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
         <button class="btn" id="gate-login-btn">🔑 Accedi con credenziali</button>
         <button class="btn o" id="gate-reg-btn" style="color:var(--pri)">✨ Crea nuovo profilo</button>
+        <button class="btn o" id="gate-pro-btn" data-pro-open style="color:var(--pri)">⭐ Attiva PRO con il tuo codice</button>
         <button class="btn o" id="gate-imp-profile-btn" style="color:var(--ink);border-color:var(--ln)">📂 Ripristina profilo da JSON</button>
+      </div>
+    </div>
+    <div id="pro-lock" class="auth-gate" style="display:none">
+      <div style="font-size:42px">⭐</div>
+      <h3>Sistema METRA PRO richiesto</h3>
+      <p class="mu" style="max-width:36em;margin:0">Lo Spazio Personale (pesate, misurazioni, storico, dieta, sincronizzazione cloud) fa parte del <b>Sistema METRA PRO</b> by Ahmed Darwish: il corso pratico di teoria + lo strumento FORMA, un sistema unico misurabile e indipendente dalle app generiche.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+        <button class="btn" data-pro-open>⭐ Attiva PRO con il tuo codice</button>
+        <a class="btn o" href="#metodo" style="color:var(--pri)">📚 Scopri il corso METRA</a>
       </div>
     </div>
     <div id="personal-area">
@@ -483,6 +499,32 @@
 
 </main>
 
+<!-- SEZIONE 10: DASHBOARD PROGRESSI (sistema misurabile) -->
+<section id="progressi">
+  <div class="w">
+    <h2>10. I tuoi Progressi: tonnellaggio, streak e primati</h2>
+    <p class="mu">Il cuore del sistema misurabile: ogni sessione, ogni peso e ogni record diventano dati che puoi osservare, confrontare e battere. Allenati con criterio, non a caso.</p>
+    <div id="dash-wrap"></div>
+  </div>
+</section>
+
+<!-- SEZIONE 11: CORSO SISTEMA METRA (PRO) -->
+<section id="metodo">
+  <div class="w">
+    <h2>11. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+    <p class="mu">Un corso pratico su fitness, anatomia applicata, biomeccanica e ipertrofia per programmare volumi, carichi e recupero con criterio scientifico, senza schede copiate a caso. Tecnica, periodizzazione, gestione della postura e basi nutrizionali orientate a forza, ricomposizione e massa muscolare — da fonti certe e verificabili. A chiusura del percorso sblocchi il pieno uso dello strumento FORMA per gestire schede, log, PR, tonnellaggio e check: così unisci metodo e strumento in un unico sistema misurabile, su misura e indipendente dalle app generiche.</p>
+    <div id="corso-lock" class="auth-gate" style="display:none">
+      <div style="font-size:42px">⭐</div>
+      <h3>Il percorso è incluso nel Sistema METRA PRO</h3>
+      <p class="mu" style="max-width:40em;margin:0"><b>10 moduli pratici + quiz + certificato.</b> Ogni modulo con fonti citate (ISSN, ACSM, NSCA, meta-analisi peer-reviewed) ed esempi applicati direttamente allo strumento. Attiva PRO con il codice ricevuto da Ahmed Darwish per iniziare subito.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+        <button class="btn" data-pro-open>⭐ Attiva PRO con il tuo codice</button>
+      </div>
+    </div>
+    <div id="corso-body" style="display:none"></div>
+  </div>
+</section>
+
 <div id="timer-box" role="region" aria-label="Timer recupero">
   <div>
     <div style="font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.05em">Recupero</div>
@@ -533,6 +575,38 @@
   </div>
 </dialog>
 <dialog id="dlg"><div id="dc"></div></dialog>
+
+<!-- DIALOG ATTIVAZIONE SISTEMA METRA PRO -->
+<dialog id="pro-dlg" style="max-width:430px">
+  <div class="auth-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <h3 style="margin:0">⭐ Sistema METRA PRO</h3>
+    <button class="icon-btn" id="pro-close" title="Chiudi">✕</button>
+  </div>
+  <p class="mu" style="font-size:13px;margin:8px 0 12px" id="pro-reason">Il corso di teoria, lo spazio personale e le funzioni AI avanzate sono inclusi nel Sistema METRA PRO.</p>
+  <div id="pro-step-login" style="display:none">
+    <p class="mu" style="font-size:13px">Il PRO si attiva su un account: crea il profilo (o accedi) e poi inserisci il codice ricevuto.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" data-pro-login="login">🔑 Accedi</button>
+      <button class="btn o" data-pro-login="register" style="color:var(--pri)">✨ Crea profilo</button>
+    </div>
+  </div>
+  <div id="pro-step-code" style="display:none">
+    <label style="font-size:13px;font-weight:600;display:grid;gap:6px">Codice PRO (es. METRA-XXXX-XXXX)
+      <input id="pro-code" type="text" placeholder="METRA-....-...." autocomplete="off" style="text-transform:uppercase;letter-spacing:.06em">
+    </label>
+    <button class="btn full" id="pro-activate" style="margin-top:10px">⭐ Attiva PRO</button>
+    <p class="mu" style="font-size:11.5px;margin:10px 0 0">Il codice è verificato localmente sul tuo dispositivo e legato al tuo profilo cloud: vale su tutti i dispositivi dove accedi. Codici distribuiti manualmente da Ahmed Darwish.</p>
+  </div>
+</dialog>
+
+<!-- MODALITÀ ALLENAMENTO (schermo intero) -->
+<div id="workout-mode" role="region" aria-label="Modalità allenamento">
+  <div class="wo-top">
+    <b>🏋️ Modalità Allenamento</b>
+    <button class="chip" data-wo-close>✕ Esci</button>
+  </div>
+  <div id="wo-body"></div>
+</div>
 <div id="ts" role="status"></div>
 <input type="file" id="imp-file" accept=".json" style="display:none">
 <input type="file" id="imp-profile-file" accept=".json" style="display:none">
@@ -543,6 +617,8 @@
 <script src="exercises.js"></script>
 <!-- Foto e video reali degli esercizi (window.FORMA_MEDIA), PRIMA di main.js -->
 <script src="media.js"></script>
+<!-- Corso Sistema METRA (window.FORMA_CORSO): contenuti del corso PRO, PRIMA di main.js -->
+<script src="corso.js"></script>
 <script src="main.js"></script>
 
 </body>

@@ -98,6 +98,10 @@ const defaultState = () => ({
   day:0, plan:[], favs:[], q:'', g:'Tutti', e:'Tutti', lv:0, onlyFav:false, onlyCF:false, limit:24,
   theme:'auto', history:[], chatHistory:[], weights:[], wFreq:7, geminiKey:'', dietPrefs:null, dietPlan:null,
   ail:{gk:0,sc:0,sp:0,po:0}, rmRecords:{}, customEx:[],
+  /* Sistema METRA PRO: attivazione con codice, progresso corso, certificato.
+     schede = archivio multi-scheda (la scheda attiva resta in st.plan). */
+  pro:{active:false,code:'',date:''}, corso:{}, wGoal:3,
+  schede:[], schedaCur:'',
   bodyProfile: { sex:'m', age:28, w:75, h:178, act:1.55, calGoal:'bulk', watMin:60, watClim:'0', crdSteps:7000, crdGoal:'definizione', rmW:60, rmR:8 }
 });
 
@@ -119,6 +123,11 @@ function loadUserState(){
       ail:(s.ail&&typeof s.ail==='object')?s.ail:{gk:0,sc:0,sp:0,po:0},
       rmRecords:(s.rmRecords&&typeof s.rmRecords==='object')?s.rmRecords:{},
       customEx:Array.isArray(s.customEx)?s.customEx:[],
+      pro:(s.pro&&typeof s.pro==='object')?Object.assign({active:false,code:'',date:''},s.pro):{active:false,code:'',date:''},
+      corso:(s.corso&&typeof s.corso==='object')?s.corso:{},
+      wGoal:Math.min(7,Math.max(1,+s.wGoal||3)),
+      schede:Array.isArray(s.schede)?s.schede:[],
+      schedaCur:typeof s.schedaCur==='string'?s.schedaCur:'',
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
@@ -145,6 +154,7 @@ function loadUserState(){
       }
     }
   }catch(e){}
+  migrateSchede();
   mergeCustom();
 }
 
@@ -214,10 +224,11 @@ loadUserState();
 
 const save=()=>{
   // Cloud only: ogni modifica viene accodata (max una scrittura ogni 12s) e
-  // scritta su Firestore in users/{uid}. Senza login resta solo in memoria.
+  // scritta su Firestore in users/{uid}: la persistenza su cloud è PRO.
+  syncScheda();          // la scheda attiva resta sempre specchiata nell'archivio
   writeCustomWAL(); // gli esercizi creati con l'AI sono preziosi: registro locale sincrono
   const payload = currentPayload();
-  if(currentUid && window.FormaCloud && window.FormaCloud.available()){
+  if(currentUid && isPro() && window.FormaCloud && window.FormaCloud.available()){
     cloudData = payload;
     window.FormaCloud.queueSave(currentUid, { username: currentUser, email: cloudEmail, created: cloudCreated, data: payload });
   }
@@ -236,7 +247,6 @@ function updateAuthUI(){
     btn.innerHTML = `👤 ${esc(currentUser)}`;
     btn.title = 'Profilo attivo: ' + currentUser;
     lockBox.style.display = 'none';
-    areaBox.style.display = 'block';
     if(sessionBar){
       sessionBar.innerHTML = `
         <div>👤 Spazio personale di <b>${esc(currentUser)}</b> <span class="mu">• Account cloud: dati sincronizzati su tutti i dispositivi (${st.weights.length} pesate, ${st.history.length} allenamenti)</span></div>
@@ -251,8 +261,9 @@ function updateAuthUI(){
     btn.innerHTML = '🔒 Accedi';
     btn.title = 'Accedi al tuo spazio personale';
     lockBox.style.display = 'grid';
-    areaBox.style.display = 'none';
   }
+  /* Il gated PRO decide quale box è visibile: login -> pro-lock -> area personale */
+  proUI();
   if(typeof updateGoogleBtn === 'function') updateGoogleBtn();
 }
 
@@ -275,6 +286,7 @@ function updateBadges(){
   $('#nav-badge').textContent=totEx?`(${totEx})`:'';
   $('#fav-cnt').textContent=st.favs.length;
   updateExCount();
+  if(typeof renderDash==='function')try{renderDash()}catch(e){}
 }
 /* Contatore esercizi REALE (400 di base + quelli creati con l'AI): aggiorna ogni riferimento visibile */
 function updateExCount(){
@@ -291,7 +303,445 @@ const toast=m=>{
 };
 const chip=(a,txt,on)=>`<button class="chip${on?' on':''}" ${a} aria-pressed="${!!on}">${txt}</button>`;
 
-/* Configurazione Filtri e Generatore */
+/* ============================================================================
+   SISTEMA METRA PRO
+   L'accesso PRO si attiva con un codice distribuito manualmente da Ahmed
+   Darwish. Nel codice sorgente esistono SOLO gli hash SHA-256 dei codici
+   validi (mai i codici in chiaro): attivare un codice significa verificare
+   che il suo hash sia in lista. L'attivazione viene salvata sul profilo
+   cloud e vale su ogni dispositivo.
+   Per creare nuovi codici: usa lo strumento offline "generatore-codici-pro"
+   incluso nella cartella admin/ (da NON caricare online).
+   ============================================================================ */
+const PRO_HASHES=[
+  '9e4717a768e220a7252ee70fc206c0b8497cf2ceeb0a11b9dd96e58ce67f07df',
+  'eda83b87d6b7b917c979314ccc1d39c457c03326c7d48dbdeec4f8db6091fd0a',
+  'a2337678cc10cee49219706efb638dfe6b0cbaf710d2b2ffea2d760d1c46be19',
+  '24b5da59cc7a5c86856b1948bea5009053c26aca9a06d6c422ebca47af8148ed',
+  '7fecd6d6ba86ad492fab0effd5be444f23eb109fb3b60d26245450c1d84a2492',
+  'e86735721f1646a8e0e9d3f351246eb7634aed67e64843d0f0aaf90a41efd6c2',
+  '662e7e1a0d19c2ca3f07354849d6a599d3d7916b643f14b2f02b19f391094009',
+  '6b544955b15370872b9f7ea1ec485e05df78e97b0e99945001e9f737c06a26b2',
+  'dd8b8853bdf314f54df3f410af87516d3ce8b66978be7a77787bf0787487a81c',
+  'e5222b96b65feea4fff884da8264f0b7faae31347ea2aa26b2f3609334071e1c'
+];
+/* SHA-256 sincrono (compatto, pubblico dominio — variante della implementazione
+   standard di sha256.js): serve per la verifica dei codici PRO senza API async. */
+function sha256hex(ascii){
+  function rightRotate(v,a){return (v>>>a)|(v<<(32-a));}
+  const mathPow=Math.pow,maxWord=mathPow(2,32);
+  const words=[],asciiBitLength=ascii.length*8;
+  let hash=sha256hex.h=sha256hex.h||[],k=sha256hex.k=sha256hex.k||[],primeCounter=k.length;
+  const isComposite={};
+  for(let candidate=2;primeCounter<64;candidate++){
+    if(!isComposite[candidate]){
+      for(let i=0;i<313;i+=candidate)isComposite[i]=candidate;
+      hash[primeCounter]=(mathPow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(mathPow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+='\x80';
+  while(ascii.length%64-56)ascii+='\x00';
+  for(let i=0;i<ascii.length;i++){
+    const j=ascii.charCodeAt(i);
+    if(j>>8)return; // solo ASCII: i codici PRO sono A-Z0-9 e trattini
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(asciiBitLength/maxWord)|0;
+  words[words.length]=asciiBitLength;
+  for(let j=0;j<words.length;){
+    const w=words.slice(j,j+=16);
+    const oldHash=hash.slice(0,8);
+    for(let i=0;i<64;i++){
+      const w15=w[i-15],w2=w[i-2];
+      const a=hash[0],e=hash[4];
+      const temp1=hash[7]
+        +(rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25))
+        +((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(
+          w[i-16]
+          +(rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
+          +w[i-7]
+          +(rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10))
+        )|0);
+      const temp2=(rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22))
+        +((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    hash=hash.map((v,i)=>(v+oldHash[i])|0);
+  }
+  let out='';
+  for(let i=0;i<8;i++){
+    for(let j=3;j+1;j--){
+      const b=(hash[i]>>(j*8))&255;
+      out+=((b<16)?'0':'')+b.toString(16);
+    }
+  }
+  sha256hex.h=[];sha256hex.k=[];
+  return out;
+}
+function normProCode(s){return String(s||'').toUpperCase().replace(/\s+/g,'').replace(/[^A-Z0-9-]/g,'');}
+const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
+function activatePro(raw){
+  const code=normProCode(raw);
+  if(!code){toast('Scrivi il codice PRO ricevuto.');return false;}
+  const h=sha256hex(code);
+  if(!h||!PRO_HASHES.includes(h)){
+    toast('⛔ Codice PRO non valido. Controlla e riprova (es. METRA-XXXX-XXXX).');
+    return false;
+  }
+  st.pro={active:true,code,date:todayStr()};
+  save();proUI();
+  renderCourse();
+  toast('⭐ PRO attivato! Corso Sistema METRA e spazio personale sbloccati.');
+  return true;
+}
+/* Tutte le UI che dipendono dallo stato PRO (badge, gate, sezioni) */
+function proUI(){
+  const badge=$('#pro-badge'); if(badge)badge.style.display=isPro()?'inline-flex':'none';
+  const btn=$('#pro-btn');
+  if(btn){
+    btn.innerHTML=isPro()?'⭐ PRO':'⭐ PRO';
+    btn.classList.toggle('pro-on',isPro());
+    btn.title=isPro()?'Sistema METRA PRO attivo':'Attiva il Sistema METRA PRO con il tuo codice';
+  }
+  /* Area Personale: tre stati — non loggato (lock), loggato senza PRO (teaser PRO), PRO */
+  const lock=$('#personal-lock'); if(lock)lock.style.display=(!currentUser)?'grid':'none';
+  const proLock=$('#pro-lock'); if(proLock)proLock.style.display=(currentUser&&!isPro())?'grid':'none';
+  const area=$('#personal-area'); if(area)area.style.display=isPro()?'block':'none';
+  const corsoGate=$('#corso-lock'); if(corsoGate)corsoGate.style.display=isPro()?'none':'grid';
+  const corsoBody=$('#corso-body'); if(corsoBody)corsoBody.style.display=isPro()?'block':'none';
+  const heroPro=$('#hero-pro-chip'); if(heroPro)heroPro.style.display=isPro()?'none':'';
+  if(typeof renderCourse==='function')try{renderCourse()}catch(e){}
+  if(typeof renderDash==='function')try{renderDash()}catch(e){}
+}
+/* Dialog attivazione PRO (riutilizzabile da ogni punto gated) */
+function openProModal(reason){
+  const d=$('#pro-dlg');
+  if(!d){
+    if(isPro())return;
+    toast('⭐ Funzione PRO: attiva il Sistema METRA dal pulsante ⭐ in alto.');
+    openAuthModal('login');
+    return;
+  }
+  if(isPro())return;
+  const r=$('#pro-reason'); if(r&&reason)r.textContent=reason;
+  if(currentUser){
+    $('#pro-step-login').style.display='none';
+    $('#pro-step-code').style.display='block';
+    setTimeout(()=>$('#pro-code')&&$('#pro-code').focus(),60);
+  }else{
+    $('#pro-step-login').style.display='block';
+    $('#pro-step-code').style.display='none';
+  }
+  d.showModal();
+}
+
+/* ============================================================================
+   MULTI-SCHEDA (archivio): st.plan resta SEMPRE la scheda attiva; st.schede
+   conserva tutte le schede (Palestra/Casa, A/B...). Ogni save() sincronizza.
+   ============================================================================ */
+function migrateSchede(){
+  if(!Array.isArray(st.schede))st.schede=[];
+  if(!st.schede.length){
+    st.schede=[{id:'s1',n:'Scheda 1',plan:Array.isArray(st.plan)?st.plan:[],day:st.day||0}];
+    st.schedaCur='s1';
+  }
+  if(!st.schede.find(s=>s.id===st.schedaCur))st.schedaCur=st.schede[0].id;
+}
+function schedaIdx(){return st.schede.findIndex(s=>s.id===st.schedaCur);}
+function syncScheda(){
+  migrateSchede();
+  const i=schedaIdx();
+  if(i>-1){st.schede[i].plan=st.plan;st.schede[i].day=st.day;}
+}
+function schedaSwitcherHTML(){
+  if(!Array.isArray(st.schede)||st.schede.length<1)return '';
+  const cur=st.schede[schedaIdx()]||{n:'Scheda'};
+  return `<div class="scheda-bar">
+    <span class="mu" style="font-size:12px">🗂 Schede:</span>
+    ${st.schede.map(s=>`<button class="chip${s.id===st.schedaCur?' on':''}" data-scheda-switch="${s.id}" title="Passa a questa scheda">${esc(s.n)}</button>`).join('')}
+    <button class="chip" data-scheda-add title="Crea una nuova scheda vuota">＋</button>
+    <button class="chip" data-scheda-rename title="Rinomina la scheda attuale">✏️</button>
+    ${st.schede.length>1?`<button class="chip" data-scheda-del style="color:var(--hl)" title="Elimina la scheda attuale">🗑</button>`:''}
+  </div>`;
+}
+function switchScheda(id){
+  syncScheda();
+  const t=st.schede.find(s=>s.id===id); if(!t)return;
+  st.schedaCur=id; st.plan=t.plan||[]; st.day=t.day||0;
+  save(); cfg(); lib(); plan();
+  toast('📋 Scheda "'+t.n+'" caricata');
+}
+function addScheda(){
+  syncScheda();
+  const id='s'+Date.now().toString(36);
+  st.schede.push({id,n:'Scheda '+(st.schede.length+1),plan:[],day:0});
+  st.schedaCur=id; st.plan=[]; st.day=0;
+  save(); cfg(); plan();
+  toast('✅ Nuova scheda creata: aggiungi giorni ed esercizi');
+}
+function delScheda(){
+  if(st.schede.length<=1)return toast('Serve almeno una scheda');
+  const i=schedaIdx(); const del=st.schede[i];
+  st.schede.splice(i,1);
+  st.schedaCur=st.schede[0].id;
+  st.plan=st.schede[0].plan||[]; st.day=st.schede[0].day||0;
+  save(); plan();
+  toast('🗑 Scheda "'+del.n+'" eliminata');
+}
+function renameScheda(){
+  migrateSchede();
+  const t=st.schede[schedaIdx()]; if(!t)return;
+  const n=prompt('Nome della scheda:',t.n);
+  if(n&&n.trim()){t.n=n.trim().slice(0,30);syncScheda();save();plan();}
+}
+
+/* ============================================================================
+   DASHBOARD PROGRESSI: tonnellaggio, pesate, PR, streak e obiettivo settimanale.
+   Grafici SVG puro (nessuna libreria esterna): leggeri e offline.
+   ============================================================================ */
+const MESI_IT={gen:0,feb:1,mar:2,apr:3,mag:4,giu:5,lug:6,ago:7,set:8,ott:9,nov:10,dic:11};
+function parseHistDate(s,ts){
+  if(ts)return new Date(ts);
+  const m=String(s||'').match(/(\d{1,2})\s+([a-zA-Zàè]{3})\.?\s+(\d{4})/);
+  if(m&&MESI_IT[m[2].toLowerCase().slice(0,3)]!=null)return new Date(+m[3],MESI_IT[m[2].toLowerCase().slice(0,3)],+m[1]);
+  return null;
+}
+function weekKey(d){const dt=new Date(d);dt.setHours(0,0,0,0);dt.setDate(dt.getDate()-((dt.getDay()+6)%7));return dt.getTime();}
+function svgBars(vals,labels,col){
+  const w=560,h=180,pad=30,n=Math.max(1,vals.length);
+  const mx=Math.max(...vals,1);
+  const slot=(w-pad*2)/n, bw=Math.min(40,slot-10);
+  const bars=vals.map((v,i)=>{
+    const x=pad+i*slot+(slot-bw)/2;
+    const bh=Math.max(2,(v/mx)*(h-56));
+    const y=h-34-bh;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="6" fill="${col||'var(--pri)'}"></rect>
+      <text x="${(x+bw/2).toFixed(1)}" y="${(y-6).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--mu)">${v>0?v:''}</text>
+      <text x="${(x+bw/2).toFixed(1)}" y="${(h-16).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--mu)">${labels[i]||''}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" preserveAspectRatio="xMidYMid meet">${bars}</svg>`;
+}
+function svgLine(vals,labels,col){
+  const w=560,h=180,pad=30,n=Math.max(1,vals.length);
+  let mn=Math.min(...vals),mx=Math.max(...vals);
+  if(mn===mx){mn-=1;mx+=1;}
+  const span=mx-mn;
+  const pts=vals.map((v,i)=>[pad+i*((w-pad*2)/Math.max(1,n-1)),20+(1-(v-mn)/span)*(h-64)]);
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area='M'+pts[0][0].toFixed(1)+' '+(h-34)+' '+pts.map(p=>('L'+p[0].toFixed(1)+' '+p[1].toFixed(1))).join(' ')+' L'+pts[pts.length-1][0].toFixed(1)+' '+(h-34)+' Z';
+  const dots=pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${col||'var(--pri)'}"></circle>`+
+    (labels[i]?`<text x="${p[0].toFixed(1)}" y="${(h-16).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--mu)">${labels[i]}</text>`:'')+
+    (i===pts.length-1?`<text x="${p[0].toFixed(1)}" y="${(p[1]-12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="var(--ink)">${vals[vals.length-1]}</text>`:'')).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" preserveAspectRatio="xMidYMid meet"><path d="${area}" fill="${col||'var(--pri)'}" opacity="0.10"></path><path d="${path}" fill="none" stroke="${col||'var(--pri)'}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>${dots}</svg>`;
+}
+function renderDash(){
+  const wrap=$('#dash-wrap'); if(!wrap)return;
+  const hist=Array.isArray(st.history)?st.history.slice(0,14):[];
+  const totVol=(Array.isArray(st.history)?st.history:[]).reduce((a,h)=>a+(+h.vol||0),0);
+  /* streak: settimane consecutive (dal calendario) con almeno wGoal sessioni */
+  const wk={};
+  (Array.isArray(st.history)?st.history:[]).forEach(h=>{const d=parseHistDate(h.date,h.ts);if(d){const k=weekKey(d);wk[k]=(wk[k]||0)+1;}});
+  let streak=0,cur=weekKey(new Date());
+  if(wk[cur]>=st.wGoal){streak++;}
+  for(let i=1;i<60;i++){
+    const k=cur-i*7*86400000;
+    if(wk[k]>=st.wGoal)streak++;else break;
+  }
+  /* obiettivo settimanale: sessioni della settimana corrente */
+  const thisWeek=wk[weekKey(new Date())]||0;
+  const goalPct=Math.min(100,Math.round(thisWeek/st.wGoal*100));
+  /* grafici */
+  const vol=hist.map(h=>Math.round(+h.vol||0));
+  const volLbl=hist.map(h=>{const d=parseHistDate(h.date,h.ts);return d?d.getDate()+'/'+(d.getMonth()+1):'';}).reverse().slice(-12);
+  const vols=vol.slice(0,12).reverse();
+  const ws=(Array.isArray(st.weights)?st.weights:[]).slice(-14);
+  const wVals=ws.map(x=>+x.w||0);
+  const wLbls=ws.map(x=>{if(x.date){const d=parseHistDate(x.date,x.ts);if(d)return d.getDate()+'/'+(d.getMonth()+1);}return '';});
+  const prs=Object.keys(st.rmRecords||{}).filter(i=>EX[i]).sort((a,b)=>st.rmRecords[b].rm-st.rmRecords[a].rm).slice(0,8);
+  const curW=(Array.isArray(st.weights)&&st.weights.length)?st.weights[st.weights.length-1].w:'—';
+  wrap.innerHTML=`
+    <div class="dash-kpis">
+      <div class="kpi"><b>${streak}</b><span>settimane di streak</span></div>
+      <div class="kpi"><b>${totVol.toLocaleString('it-IT')} kg</b><span>tonnellaggio totale</span></div>
+      <div class="kpi"><b>${curW}${curW!=='—'?' kg':''}</b><span>peso attuale</span></div>
+      <div class="kpi"><b>${(Array.isArray(st.history)?st.history:[]).length}</b><span>sessioni registrate</span></div>
+    </div>
+    <div class="dash-goal">
+      <div>
+        <h4>🎯 Obiettivo settimanale: ${thisWeek}/${st.wGoal} sessioni</h4>
+        <div class="prog-bar big"><i style="width:${goalPct}%"></i></div>
+        <p class="mu" style="font-size:12px;margin:6px 0 0">${goalPct>=100?'✅ Obiettivo settimanale raggiunto: continua così!':'Manca(n) '+Math.max(0,st.wGoal-thisWeek)+' sessione/i: anche una seduta breve conta.'}</p>
+      </div>
+      <div class="chips">${[2,3,4,5,6].map(n=>chip(`data-wgoal="${n}"`,n+'x/sett',st.wGoal==n)).join('')}</div>
+    </div>
+    <div class="dash-grid">
+      <div class="dash-card"><h4>📊 Tonnellaggio per sessione (ultime 12)</h4>${vols.length?svgBars(vols,volLbl):'<p class="mu">Concludi e salva un allenamento per iniziare a vedere i progressi.</p>'}</div>
+      <div class="dash-card"><h4>⚖️ Peso corporeo</h4>${wVals.length>1?svgLine(wVals,wLbls):'<p class="mu">Registra almeno due pesate nell\\'Area Personale per il grafico.</p>'}</div>
+      <div class="dash-card"><h4>🏆 Primati personali (registro massimali)</h4>${prs.length?`<div class="rm-list">${prs.map(i=>`<div class="rm-item"><div><b>${EX[i].n}</b><div class="mu" style="font-size:11px">${st.rmRecords[i].w} kg × ${st.rmRecords[i].r} reps${st.rmRecords[i].date?' • '+esc(st.rmRecords[i].date):''}</div></div><b style="color:var(--pri)">${st.rmRecords[i].rm} kg</b></div>`).join('')}</div>`:'<p class="mu">Registra un massimale (dal modal esercizio o dal calcolatore 1RM) per costruire la tua classifica PR.</p>'}</div>
+    </div>
+    <div class="mn" style="margin-top:14px">
+      <button class="chip" data-csv>📄 Esporta storico (CSV)</button>
+      <button class="chip" onclick="window.print()">🖨️ Stampa dashboard</button>
+    </div>`;
+}
+
+/* ============================================================================
+   MODALITÀ ALLENAMENTO: segue la seduta serie per serie a schermo intero.
+   ============================================================================ */
+let wo=null;
+function openWorkout(){
+  const d=st.plan[st.day];
+  if(!d||!d.x.length)return toast('La scheda del giorno è vuota: aggiungi esercizi prima');
+  wo={ex:0,ser:0};
+  $('#workout-mode').classList.add('on');
+  renderWorkout();
+}
+function closeWorkout(){wo=null;$('#workout-mode').classList.remove('on');}
+function woTarget(r,j){
+  const sv=(r.sets||[])[j];
+  if(sv&&(sv.w>0||sv.reps>0))return {kg:sv.w,reps:sv.reps};
+  const sug=suggestSets(r,wo.ex);
+  if(sug&&sug[j])return sug[j];
+  return {kg:'',reps:''};
+}
+function renderWorkout(){
+  const box=$('#wo-body'); if(!box||!wo)return;
+  const d=st.plan[st.day];
+  if(!d||wo.ex>=d.x.length){
+    const totSerie=d?d.x.reduce((a,r)=>a+(+r.s||0),0):0;
+    box.innerHTML=`<div class="wo-done">
+      <div style="font-size:64px">🎉</div>
+      <h2>Allenamento completato!</h2>
+      <p class="mu">${totSerie} serie nel giorno "${esc(d?d.n:'')}" — registrane il risultato nello storico.</p>
+      <button class="btn" data-wo-finish>🏆 Concludi & Salva</button>
+      <button class="chip" data-wo-close>Chiudi senza salvare</button>
+    </div>`;
+    return;
+  }
+  const r=d.x[wo.ex], e=EX[r.i], n=Math.max(1,+r.s||3);
+  const tg=woTarget(r,wo.ser);
+  const fatte=d.x.slice(0,wo.ex).reduce((a,rr)=>a+(+rr.s||0),0)+wo.ser;
+  const totSerie=d.x.reduce((a,rr)=>a+(+rr.s||0),0);
+  const donePct=Math.round(fatte/totSerie*100);
+  box.innerHTML=`
+    <div class="wo-prog"><i style="width:${donePct}%"></i></div>
+    <p class="mu" style="text-align:center;margin:14px 0 0">Serie <b>${wo.ser+1}/${n}</b> — esercizio ${wo.ex+1}/${d.x.length} • ${donePct}% della seduta</p>
+    <div class="wo-card">
+      <img src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic">
+      <div><h2>${e.n}</h2><p class="mu">${e.m.map(m=>MN[m]).slice(0,3).join(', ')} • recupero ${r.t||60}s</p></div>
+    </div>
+    <div class="wo-target">
+      <div class="wo-in"><label>Carico (kg)</label><input type="number" step="0.5" id="wo-w" value="${tg.kg!==''?esc(tg.kg):''}" placeholder="${tg.kg!==''?'':'libero'}"></div>
+      <div class="wo-x">×</div>
+      <div class="wo-in"><label>${isIso(e)?'Secondi':'Reps'}</label><input type="number" id="wo-r" value="${tg.reps!==''?esc(tg.reps):''}" placeholder="—"></div>
+      ${tg.kg!==''&&tg.reps!==''?`<span class="wo-hint mu">obiettivo: ${tg.kg} kg × ${tg.reps}</span>`:''}
+    </div>
+    <div class="wo-actions">
+      <button class="btn" data-wo-next>✓ Serie completata</button>
+      <button class="chip" data-wo-skip title="Salta al prossimo esercizio">⏭ Salta esercizio</button>
+      <button class="chip" data-wo-close>✕ Chiudi</button>
+    </div>`;
+}
+function woNext(salva){
+  const d=st.plan[st.day]; const r=d.x[wo.ex];
+  if(salva){
+    r.sets=r.sets||[];
+    const wv=+$('#wo-w').value||0, rv=+$('#wo-r').value||0;
+    r.sets[wo.ser]=r.sets[wo.ser]||{};
+    if(wv)r.sets[wo.ser].w=wv;
+    if(rv)r.sets[wo.ser].reps=rv;
+    r.done=true;
+  }
+  const rest=+r.t||60;
+  wo.ser++;
+  if(wo.ser>=(+r.s||3)){
+    wo.ex++;wo.ser=0;
+    if(wo.ex<d.x.length)toast('Prossimo esercizio: '+EX[d.x[wo.ex].i].n);
+  }else if(salva&&rest>0){
+    startTimer(rest); // recupero automatico tra le serie
+  }
+  try{save()}catch(e){}
+  renderWorkout();
+}
+
+/* ============================================================================
+   CORSO SISTEMA METRA (PRO): moduli, quiz, progresso e certificato.
+   I contenuti sono in corso.js (window.FORMA_CORSO), le fonti citate per modulo.
+   ============================================================================ */
+function renderCourse(){
+  if(!isPro())return; // il contenuto del corso esiste nel DOM solo per gli utenti PRO
+  const C=window.FORMA_CORSO; if(!C)return;
+  const body=$('#corso-body'); if(!body)return;
+  const tot=C.moduli.length;
+  const done=C.moduli.filter(m=>st.corso&&st.corso[m.id]&&st.corso[m.id].done).length;
+  const pct=Math.round(done/tot*100);
+  body.innerHTML=`
+    <div class="corso-head">
+      <div>
+        <h3>${esc(C.titolo)}</h3>
+        <p class="mu">${esc(C.sub)}</p>
+        <div class="prog-bar big" style="max-width:340px"><i style="width:${pct}%"></i></div>
+        <p class="mu" style="font-size:12px;margin:4px 0 0">${done}/${tot} moduli completati (${pct}%)</p>
+      </div>
+      <div class="cert-mini">${done>=tot?'🏆':'📚'}</div>
+    </div>
+    ${C.moduli.map((m,i)=>{
+      const s=(st.corso||{})[m.id]||{};
+      return `<details class="corso-mod${s.done?' done':''}"${s.done?' open':''}>
+        <summary>
+          <span class="mod-num">${s.done?'✅':i+1}</span>
+          <span class="mod-tt"><b>${esc(m.t)}</b><span class="mu">${esc(m.min)} min lettura${s.done?' • quiz '+s.score+'/'+m.quiz.length:''}</span></span>
+        </summary>
+        <div class="corpo">
+          <p class="mod-goal">🎯 ${esc(m.goal)}</p>
+          ${m.corpo}
+          <div class="punti"><h5>💡 Da ricordare</h5><ul>${m.punti.map(p=>`<li>${p}</li>`).join('')}</ul></div>
+          <p class="fonte">📚 <b>Fonti:</b> ${m.fonte}</p>
+          <div class="quiz" data-quiz="${m.id}">
+            <h5>📝 Quiz — rispondi e verifica</h5>
+            ${m.quiz.map((q,qi)=>`<div class="q"><p><b>${qi+1}.</b> ${esc(q.q)}</p>${q.opts.map((o,oi)=>`<label class="q-opt"><input type="radio" name="qz-${m.id}-${qi}" value="${oi}"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}
+            <div class="q-res mu"></div>
+            <button class="btn" data-quiz-check="${m.id}">Verifica risposte</button>
+          </div>
+        </div>
+      </details>`;
+    }).join('')}
+    ${done>=tot?`
+    <div class="cert">
+      <div style="font-size:44px">🏆</div>
+      <h3>Certificato Sistema METRA</h3>
+      <p class="mu">Metodo e strumento, ora sono tuoi: programmi, misuri e progressi con criterio scientifico.</p>
+      <div class="cert-card">
+        <span class="cert-logo">METRA</span>
+        <b>${esc(currentUser||'Atleta')}</b>
+        <span>ha completato il corso <b>Sistema METRA</b> by Ahmed Darwish</span>
+        <span class="mu">${todayStr()}</span>
+      </div>
+      <button class="btn" onclick="window.print()">🖨️ Stampa / salva PDF</button>
+    </div>`:'<p class="mu" style="text-align:center">Completa tutti i moduli e supera i quiz per sbloccare il <b>certificato Sistema METRA</b>.</p>'}`;
+}
+
+/* Esportazione CSV dello storico (no lock-in: i dati sono dell'utente) */
+function exportCSV(){
+  const rows=[['data','giorno','serie','tonnellaggio_kg']];
+  (Array.isArray(st.history)?st.history:[]).forEach(h=>rows.push([h.date,h.day,h.sets,h.vol]));
+  rows.push([]);
+  rows.push(['data','peso_kg']);
+  (Array.isArray(st.weights)?st.weights:[]).forEach(w=>rows.push([w.date,w.w]));
+  const csv=rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='forma_storico_'+todayStr()+'.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('📄 Storico esportato in CSV');
+}
+
+
 function cfg(){
   const SPLITS={
     auto:'Automatica (Consigliata)',
@@ -395,6 +845,7 @@ function plan(){
   const mx=Math.max(1,...Object.values(tot));
 
   $('#pl').innerHTML=`
+    ${schedaSwitcherHTML()}
     <div class="tabs-bar">
       ${P.map((p,i)=>`<button class="tab${i==st.day?' on':''}" data-day="${i}">${p.n} <span style="opacity:.65;font-size:13px">(${p.x.length})</span></button>`).join('')}
       <button class="tab tab-add" data-newday>+ Giorno</button>
@@ -406,6 +857,7 @@ function plan(){
         <span class="mu">${doneCount}/${d.x.length} completati</span>
       </div>
       <div class="day-actions">
+        <button class="btn" style="padding:7px 14px;font-size:13px" data-workout title="Segui la seduta serie per serie, a schermo intero">▶ Modalità Allenamento</button>
         <button class="btn" style="padding:7px 14px;font-size:13px" data-finishday title="Salva sessione nello storico e azzera spunte">🏆 Concludi & Salva</button>
         <button class="chip" data-dupday title="Duplica questo giorno">❐ Duplica giorno</button>
         <button class="chip" data-cleardone title="Azzera spunte completamento">↺ Reset spunte</button>
@@ -690,7 +1142,7 @@ function calcCalories(){
 }
 ['#cal-sex','#cal-age','#cal-w','#cal-h','#cal-act','#cal-goal'].forEach(id=>$(id).addEventListener('input',()=>{
   calcCalories();
-  if(currentUser){
+  if(isPro()){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       sex: $('#cal-sex').value,
       age: +$('#cal-age').value || 28,
@@ -721,7 +1173,7 @@ function calcWater(){
 }
 ['#wat-w','#wat-min','#wat-clim'].forEach(id=>$(id).addEventListener('input',()=>{
   calcWater();
-  if(currentUser){
+  if(isPro()){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       w: +$('#wat-w').value || 75,
       watMin: +$('#wat-min').value || 0,
@@ -760,7 +1212,7 @@ function calcCardio(){
 }
 ['#crd-age','#crd-steps','#crd-goal'].forEach(id=>$(id).addEventListener('input',()=>{
   calcCardio();
-  if(currentUser){
+  if(isPro()){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, {
       age: +$('#crd-age').value || 28,
       crdSteps: +$('#crd-steps').value || 7000,
@@ -803,11 +1255,11 @@ function calc1RM(){
 }
 $('#rm-w').addEventListener('input',()=>{
   calc1RM();
-  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmW: +$('#rm-w').value || 60 }); save(); }
+  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmW: +$('#rm-w').value || 60 }); if(isPro())save(); }
 });
 $('#rm-r').addEventListener('input',()=>{
   calc1RM();
-  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmR: +$('#rm-r').value || 8 }); save(); }
+  if(currentUser){ st.bodyProfile = Object.assign(st.bodyProfile || {}, { rmR: +$('#rm-r').value || 8 }); if(isPro())save(); }
 });
 calc1RM();
 
@@ -962,13 +1414,31 @@ function setsTableHTML(r,k,e){
         }).join('')}
       </tbody>
     </table>
-    ${sug?`<button class="chip" data-applysets="${k}">✨ Applica suggerimenti 1RM (${n} serie)</button>`
-        :`<p class="mu" style="font-size:12px;margin:6px 0 0">💡 Registra un massimale per questo esercizio (casella 1RM qui sopra o calcolatore nel modal) per attivare i suggerimenti automatici di carico/ripetizioni.</p>`}
+    ${isIso(e)?`<p class="mu" style="font-size:12px;margin:6px 0 0">⏱ Esercizio a tempo: i secondi (es. 30-45 s) si impostano nel campo "Ripetizioni / Sec" qui sopra; il carico è facoltativo.</p>`
+      :sug?`<button class="chip" data-applysets="${k}">✨ Applica suggerimenti 1RM (${n} serie) — obiettivo: ${esc(GN[st.goal]||'')}</button>`
+        :`<p class="mu" style="font-size:12px;margin:6px 0 0">💡 Registra un massimale per questo esercizio (casella 1RM qui sopra o calcolatore nel modal) per attivare i suggerimenti automatici di carico/ripetizioni — scalati sul tuo obiettivo (${esc(GN[st.goal]||'')}).</p>`}
   </div>`;
 }
-/* Suggerimento serie in base a 1RM registrato + obiettivo + posizione (ordine) nella scheda */
+/* Suggerimento serie COERENTE con l'obiettivo: le ripetizioni seguono la logica
+   teorica dell'obiettivo scelto (forza = poche reps con carichi alti, massa/
+   ipertrofia = medie, definizione/resistenza = tante con carichi leggeri) e il
+   CARICO deriva dalle reps tramite la relazione di Epley inversa
+   (%1RM = 3000/(30+reps)): così carico e ripetizioni sono sempre fisicamente
+   compatibili tra loro — mai più "82% del massimale × 12 ripetizioni".
+   Fonte principio: formule di stima 1RM (Epley 1978) e zone di intensità
+   classiche (ACSM Progression Models, NSCA). */
+const GOAL_REPS={
+  forza:{lo:3,hi:6},          // poche reps, carichi alti   ≈ 83-91% 1RM
+  massa:{lo:8,hi:12},         // medie (ipertrofia/massa)   ≈ 71-79% 1RM
+  salute:{lo:10,hi:12},       // medie-basse, tecnica sicura ≈ 71-75% 1RM
+  definizione:{lo:12,hi:15},  // tante, tono/definizione    ≈ 67-71% 1RM
+  resistenza:{lo:15,hi:20},   // tante, carichi leggeri     ≈ 60-67% 1RM
+  crossfit:{lo:10,hi:15}      // funzionale, ampio range
+};
 function suggestSets(r,k){
   const rec=rmRec(r.i);
+  const exi=EX[r.i];
+  if(exi&&isIso(exi))return null; // esercizi a tempo (plank, hang...): non sono a carico %1RM
   let rm=null;
   if(rec)rm=rec.rm;
   else{
@@ -976,16 +1446,17 @@ function suggestSets(r,k){
     if(bw&&br)rm=br===1?bw:Math.round(bw*(1+br/30));
   }
   if(!rm)return null;
-  const repsM=String((GL[st.goal]||GL.massa)[1]).match(/\d+/g)||['8'];
-  const rLo=+repsM[0],rHi=+repsM[1]||rLo;
-  const topPct={massa:82,forza:90,definizione:72,salute:74,resistenza:66,crossfit:72}[st.goal]||80;
-  const botPct=topPct-10;
+  const gr=GOAL_REPS[st.goal]||GOAL_REPS.massa;
   const n=Math.max(1,+r.s||3);
-  const basePct=k===0?topPct:Math.max(botPct,topPct-k*2.5);
+  /* -1.5% di freschezza per ogni esercizio precedente nella seduta: gli esercizi
+     in fondo al giorno lavorano un filo più leggeri a parità di reps */
+  const kAdj=Math.max(0,Math.min(6,k))*1.5;
   return Array.from({length:n},(_,j)=>{
-    const p=basePct+(j-(n-1)/2)*1.5;
-    const kg=Math.max(0.5,Math.round(rm*p/100/2.5)*2.5);
-    const reps=Math.max(rLo,Math.round(rHi-j*((rHi-rLo)/Math.max(1,n-1))));
+    /* piramide logica: la 1ª serie è quella con più ripetizioni (più leggera),
+       le successive scendono di reps e salgono di carico */
+    const reps=Math.max(gr.lo,Math.round(gr.hi-j*((gr.hi-gr.lo)/Math.max(1,n-1))));
+    const pct=Math.max(40,3000/(30+reps)-kAdj);
+    const kg=Math.max(0.5,Math.round(rm*pct/100/2.5)*2.5);
     return {kg,reps};
   });
 }
@@ -1010,8 +1481,12 @@ function extractJSON(txt){
 }
 /* Scheda ALTERNATIVA generata con Gemini tra gli esercizi della libreria (fallback: locale) */
 async function genAlternativeAI(){
-  const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
-  if(!currentUser||!userApiKey){
+  const userApiKey=isPro()?sanitizeApiKey(st.geminiKey):'';
+  if(!isPro()){
+    openProModal('Il Generatore Alternativo AI fa parte del Sistema METRA PRO.');
+    return;
+  }
+  if(!userApiKey){
     gen();
     toast('✨ Scheda alternativa locale generata! Con la tua API Key Gemini (Sezione AI Coach) è personalizzata.');
     return;
@@ -1079,10 +1554,13 @@ async function commonsPhoto(q){
 async function addCustomExercise(name){
   const found=findBestExercise(name);
   if(found){openModal(found.i);toast('"'+found.n+'" è già nella libreria!');return;}
-  const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
-  if(!currentUser||!userApiKey){
-    toast('🔒 Per creare esercizi nuovi serve l\'area personale + API Key Gemini (Sezione AI Coach).');
-    openAuthModal('login');
+  if(!isPro()){
+    openProModal('Creare esercizi nuovi con l\'AI fa parte del Sistema METRA PRO.');
+    return;
+  }
+  const userApiKey=isPro()?sanitizeApiKey(st.geminiKey):'';
+  if(!userApiKey){
+    toast('🔒 Per creare esercizi con l\'AI registra la tua API Key Gemini (Sezione AI Coach).');
     return;
   }
   toast('⏳ Gemini sta creando "'+name+'"...');
@@ -1128,6 +1606,50 @@ Se il nome non è un esercizio reale usa comunque il campo più plausibile e met
 document.addEventListener('click',ev=>{
   const g=s=>ev.target.closest(s);let x;
 
+  /* ---- Sistema METRA PRO, multi-scheda, dashboard, allenamento, corso ---- */
+  if(x=g('#pro-btn')||g('[data-pro-open]')){openProModal();}
+  else if(x=g('#pro-close')){$('#pro-dlg').close();}
+  else if(x=g('#pro-activate')){activatePro($('#pro-code').value);}
+  else if(x=g('#pro-code')&&ev.type==='click'&&ev.target.id==='pro-code'){} // no-op, focus nativo
+  else if(x=g('[data-pro-login]')){$('#pro-dlg').close();openAuthModal('login');}
+  else if(x=g('[data-scheda-switch]')){switchScheda(x.dataset.schedaSwitch);}
+  else if(x=g('[data-scheda-add]')){addScheda();}
+  else if(x=g('[data-scheda-rename]')){renameScheda();}
+  else if(x=g('[data-scheda-del]')){if(confirm('Eliminare questa scheda?'))delScheda();}
+  else if(x=g('[data-wgoal]')){st.wGoal=+x.dataset.wgoal;save();renderDash();}
+  else if(x=g('[data-csv]')){exportCSV();}
+  else if(x=g('[data-workout]')){openWorkout();}
+  else if(x=g('[data-wo-next]')){woNext(true);}
+  else if(x=g('[data-wo-skip]')){wo.ex++;wo.ser=0;renderWorkout();}
+  else if(x=g('[data-wo-close]')){closeWorkout();}
+  else if(x=g('[data-wo-finish]')){
+    closeWorkout();
+    const fb=document.querySelector('[data-finishday]');
+    if(fb)fb.click();
+  }
+  else if(x=g('[data-quiz-check]')){
+    const id=x.dataset.quizCheck;
+    const m=((window.FORMA_CORSO||{}).moduli||[]).find(mm=>mm.id===id); if(!m)return;
+    const box=x.closest('[data-quiz]');
+    let ok=0;
+    m.quiz.forEach((q,qi)=>{
+      const sel=box.querySelector('input[name="qz-'+id+'-'+qi+'"]:checked');
+      if(sel&&+sel.value===q.ok)ok++;
+    });
+    const res=box.querySelector('.q-res');
+    const need=Math.ceil(m.quiz.length*0.7);
+    if(ok>=need){
+      st.corso=st.corso||{};
+      st.corso[id]={done:true,score:ok,date:todayStr()};
+      res.innerHTML='✅ <b>'+ok+'/'+m.quiz.length+'</b> — modulo completato!';
+      save();renderCourse();
+      toast('📚 Modulo completato: '+m.t);
+    }else{
+      res.innerHTML='❌ '+ok+'/'+m.quiz.length+' — ripassa il modulo e riprova (servono '+need+' risposte giuste).';
+      toast('Quiz non superato: serve almeno '+need+'/'+m.quiz.length);
+    }
+  }
+
   if(x=g('[data-goal]')){st.goal=x.dataset.goal;save();cfg()}
   else if(x=g('[data-maxlv]')){st.maxLv=+x.dataset.maxlv;save();cfg()}
   else if(x=g('[data-nd]')){st.nd=+x.dataset.nd;save();cfg()}
@@ -1171,7 +1693,7 @@ document.addEventListener('click',ev=>{
     st.plan.splice(st.day,1);st.day=Math.max(0,st.day-1);save();plan();toast('Giorno eliminato');
   }
   else if(g('[data-finishday]')){
-    if(!currentUser){ openAuthModal('login'); return toast('🔒 Accedi con le tue credenziali per salvare lo storico allenamenti!'); }
+    if(!isPro()){ openProModal('Salvare lo storico allenamenti fa parte del Sistema METRA PRO.'); return; }
     const cur=st.plan[st.day];
     if(!cur || !cur.x.length) return toast('Aggiungi almeno un esercizio prima di salvare!');
     const sets = cur.x.reduce((a,r)=>a+(+r.s||0),0);
@@ -1195,7 +1717,7 @@ document.addEventListener('click',ev=>{
     });
     if(newPR&&typeof calc1RM==='function')calc1RM();
     const dateStr = new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'});
-    st.history.unshift({day:cur.n, date:dateStr, sets, vol});
+    st.history.unshift({day:cur.n, date:dateStr, sets, vol, ts:Date.now()});
     if(st.history.length>50) st.history.pop();
     cur.x.forEach(r=>r.done=false);
     save(); plan(); toast('🏆 Allenamento salvato!' + (newPR?` ${newPR} nuovo/i record massimali registrati 🎉`:' Ottimo lavoro.'));
@@ -1313,6 +1835,13 @@ $('#dlg').addEventListener('close',()=>{$('#dc').innerHTML=''});
 
 /* Inizializzazione & galleria foto reali (il nome cambia sotto la foto) */
 cfg();lib();plan();
+updateAuthUI();
+renderCourse();
+renderDash();
+/* PWA: service worker (solo https) per l'installazione e l'uso offline */
+if('serviceWorker' in navigator && /^https/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 const HERO = EX.reduce((acc, e, idx) => {
   if (/pistol squat \(squat|muscle-up alla sbarra|front lever \(isometria|handstand hold|tuck planche|l-sit a terra|human flag/i.test(e.n)) acc.push(idx);
   return acc;
@@ -1342,9 +1871,9 @@ let aiApiBtn = null;
 function updateAiModeUI(){
   const sub = $('#ai-mode-sub');
   if(!aiApiBtn || !sub) return;
-  if(!currentUser){
-    aiApiBtn.textContent = '🔒 Sblocca AI Avanzata';
-    sub.textContent = 'Modalità Base Pubblica • Registrati per collegare la tua API Gemini';
+  if(!isPro()){
+    aiApiBtn.textContent = '⭐ Sblocca AI Avanzata con PRO';
+    sub.textContent = 'Modalità Base Pubblica • Il Sistema METRA PRO sblocca Gemini avanzato';
   } else if(st.geminiKey && st.geminiKey.trim()){
     aiApiBtn.textContent = '🟢 Gemini Personale Attiva';
     sub.textContent = `Modalità Avanzata Gemini attiva sul profilo di ${currentUser}`;
@@ -1388,9 +1917,8 @@ async function testGeminiApiKey(apiKey){
   aiApiBtn.className = 'chip';
   aiApiBtn.style.cssText = 'font-size:12px;padding:5px 12px';
   aiApiBtn.onclick = async () => {
-    if(!currentUser){
-      openAuthModal('register');
-      toast('Registrati o accedi per registrare la tua API Key Gemini personale.');
+    if(!isPro()){
+      openProModal('L\'AI avanzata con la tua API Gemini fa parte del Sistema METRA PRO.');
       return;
     }
     const cur = st.geminiKey || '';
@@ -1432,8 +1960,8 @@ async function testGeminiApiKey(apiKey){
 })();
 
 function getAiWelcomeHtml(){
-  if(!currentUser){
-    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA 400. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n🔒 Per informazioni avanzate, analisi personalizzate e intelligenza artificiale generativa, registrati e registra la tua API Gemini personale.</div>`;
+  if(!isPro()){
+    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate della scheda, progressioni su misura e consigli nutrizionali. Attiva PRO dal pulsante ⭐ in alto.</div>`;
   }
   if(!st.geminiKey || !st.geminiKey.trim()){
     return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate, clicca su "Registra API Gemini" qui in alto e registra la tua API Gemini personale.</div>`;
@@ -1580,10 +2108,10 @@ async function callGeminiModel(apiKey, model, promptText){
 }
 
 async function handleAiSubmit(txt){
-  const userApiKey = currentUser ? sanitizeApiKey(st.geminiKey) : '';
+  const userApiKey = isPro() ? sanitizeApiKey(st.geminiKey) : '';
 
-  // LIVELLO 1: Interfaccia pubblica (non registrato) o profilo senza API Key personale -> AI Basico
-  if(!currentUser || !userApiKey){
+  // LIVELLO 1: interfaccia pubblica / utente senza PRO / senza API Key -> AI Basico
+  if(!isPro() || !userApiKey){
     setTimeout(() => addChatMsg(runBasicPublicBot(txt), 'bot'), 180);
     return;
   }
@@ -1944,6 +2472,8 @@ function currentPayload(){
     history:st.history,chatHistory:st.chatHistory.slice(-80),weights:st.weights,wFreq:st.wFreq,
     geminiKey:st.geminiKey||'',dietPrefs:st.dietPrefs||null,dietPlan:st.dietPlan||null,
     ail:st.ail||{gk:0,sc:0,sp:0,po:0}, rmRecords:st.rmRecords||{}, customEx:st.customEx||[],
+    pro:st.pro||{active:false,code:'',date:''}, corso:st.corso||{}, wGoal:st.wGoal||3,
+    schede:Array.isArray(st.schede)?st.schede:[], schedaCur:st.schedaCur||'',
     bodyProfile:st.bodyProfile||defaultState().bodyProfile
   };
 }
