@@ -1,16 +1,80 @@
 rules_version = '2';
-// Regole di sicurezza Firestore — FORMA 400
+// Regole di sicurezza Firestore — FORMA 400 (v16)
 // ============================================================
-// PRIVACY: ogni utente registrato può leggere e scrivere SOLO il
-// proprio documento users/{uid}. Nessun altro (inclusi gli altri
-// utenti e chi non è loggato) può vederne i dati.
+// PRIVACY (GDPR):
+// - users/{uid}: l'utente legge/scrive SOLO il proprio documento
+//   (schede, pesate, storico, chat, telemetria, ruoli, consensi).
+// - proCodes/{hash}: codici PRO monousi. Lettura a utente autenticato,
+//   CREAZIONE solo dal primo riscattatore (il documento vincola in modo
+//   permanente il codice al suo userId) — NESSUN update/delete: il codice
+//   è immutabile dopo il riscatto e il documento fa da audit log.
+// - linkCodes/{codice}: directory codici identificativi degli atleti.
+//   Lettura a utente autenticato (serve al coach per la richiesta Push),
+//   scrittura solo sul PROPRIo codice.
+// - links/{id}: collegamento coach ↔ atleta. Lettura/scrittura SOLO ai due
+//   partecipanti. Il coach crea la richiesta; l'atleta conferma con i
+//   consensi GDPR; i log attività arrivano SOLO se l'atleta li ha autorizzati.
+// - chat/{convId}: canale PT ↔ atleta, accessibile SOLO ai due partecipanti.
+// - subRequests/{id}: richieste abbonamento (crea solo il richiedente).
 // Incolla queste regole in: Console Firebase → Firestore Database
 // → Rules → incolla → Pubblica.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Dati personali: solo il proprietario
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    // Codici PRO monouso: hash come ID, vincolati al primo account che li usa
+    match /proCodes/{hash} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false; // immutabile: audit log permanente
+    }
+
+    // Directory dei codici identificativi (richiesta Push coach → atleta)
+    match /linkCodes/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Collegamenti coach ↔ atleta: solo i due partecipanti (le identità coach/
+    // athlete non possono essere riscritte da nessuno dei due)
+    match /links/{id} {
+      allow read, delete: if request.auth != null
+        && (request.auth.uid == resource.data.coach || request.auth.uid == resource.data.athlete);
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.coach;
+      allow update: if request.auth != null
+        && (request.auth.uid == resource.data.coach || request.auth.uid == resource.data.athlete)
+        && request.resource.data.coach == resource.data.coach
+        && request.resource.data.athlete == resource.data.athlete;
+    }
+
+    // Chat PT ↔ Allenato: solo i due partecipanti
+    match /chat/{convId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid in request.resource.data.users;
+      match /msgs/{msgId} {
+        function parentUsers() {
+          return get(/databases/$(database)/documents/chat/$(convId)).data.users;
+        }
+        allow read: if request.auth != null && request.auth.uid in parentUsers();
+        allow create: if request.auth != null && request.auth.uid in parentUsers();
+        allow update, delete: if false; // i messaggi sono immutabili (audit)
+      }
+    }
+
+    // Richieste abbonamento: solo il richiedente
+    match /subRequests/{id} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // Nessun'altra raccolta esiste: tutto il resto è negato.
     match /{document=**} {
       allow read, write: if false;

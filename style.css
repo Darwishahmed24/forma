@@ -15,8 +15,9 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:va
 header .w{display:flex;align-items:center;justify-content:space-between;height:62px;gap:12px}
 .logo{font:800 32px 'Barlow Condensed',sans-serif;color:var(--pri);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
 .logo span{font:700 11px Figtree,sans-serif;background:var(--acc);color:#12182B;padding:2px 8px;border-radius:999px;letter-spacing:.04em}
-nav{display:flex;align-items:center;gap:14px;overflow-x:auto}
+nav{display:flex;align-items:center;gap:10px;overflow:visible}
 nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}nav a:hover{color:var(--pri)}
+@media(max-width:1180px){.logo span#ex-count{display:none}}
 .icon-btn{background:var(--cd);border:1.5px solid var(--ln);color:var(--ink);border-radius:999px;width:36px;height:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
 .icon-btn:hover{border-color:var(--pri)}
 
@@ -332,4 +333,153 @@ html,body{overflow-x:clip}
   .cert-card{padding:16px}
   .scheda-bar{gap:4px}
   .scheda-bar .chip{font-size:11px;padding:4px 8px}
+  .ob-tiles{grid-template-columns:1fr}
+  .store-grid{grid-template-columns:1fr}
+  .cal-grid .cal-day{min-height:44px;font-size:11px}
 }
+
+/* ============================================================
+   NAV v16: menu a sottogruppi in colonna + blocco Profilo
+   ============================================================ */
+nav{align-items:center}
+.navg{position:relative}
+.navg summary{list-style:none;cursor:pointer;user-select:none;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap;padding:6px 4px;border-radius:10px}
+.navg summary::-webkit-details-marker{display:none}
+.navg summary:hover{color:var(--pri)}
+.navg[open] summary{color:var(--pri)}
+.navm{position:absolute;top:calc(100% + 8px);left:0;background:var(--cd);border:1px solid var(--ln);border-radius:18px;box-shadow:0 18px 44px rgba(10,16,44,.22);padding:12px;display:grid;gap:2px;min-width:220px;z-index:50}
+.navm.two{display:grid;grid-template-columns:1fr 1fr;min-width:320px}
+.navm a{display:block;padding:8px 12px;border-radius:10px;font-size:14px;white-space:nowrap}
+.navm a:hover{background:var(--pan);color:var(--pri)}
+.navm hr{border:0;border-top:1px solid var(--ln);margin:6px 0}
+.np-name{font:800 17px 'Barlow Condensed',sans-serif;padding:4px 12px 0}
+.np-role{font-size:12px;color:var(--mu);padding:0 12px 4px}
+.np-logout{color:var(--hl)!important;font-weight:700;border:1px dashed var(--hl);margin-top:2px}
+.np-logout:hover{background:#FFF1F2}
+.nav-store{color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.nav-store:hover{color:var(--pri)}
+.nav-profile{display:flex;align-items:center;gap:10px;margin-left:auto}
+.nav-profile .navm{left:auto;right:0;min-width:240px}
+.wip-badge{display:inline-flex;align-items:center;background:var(--warn);color:#12182B;font:700 10.5px Figtree,sans-serif;padding:2px 8px;border-radius:999px;letter-spacing:.03em}
+.wip-badge.big{font-size:13px;padding:4px 14px}
+@media(max-width:860px){
+  nav{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  .navg summary{padding:6px 2px;font-size:13.5px}
+  .navm{position:fixed;left:8px;right:8px;top:calc(66px + env(safe-area-inset-top,0px));min-width:0;max-height:70vh;overflow-y:auto}
+  .nav-profile .navm{left:auto;right:8px}
+}
+
+/* ============================================================
+   STORE ONLINE
+   ============================================================ */
+.store-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.store-card{background:var(--cd);border:1px solid var(--ln);border-radius:22px;padding:24px;display:grid;gap:8px;position:relative;overflow:hidden}
+.store-card::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent 0 14px,rgba(245,158,11,.07) 14px 28px);pointer-events:none}
+.store-card h3{font-size:22px}
+.store-cta{margin-top:auto;padding-top:8px}
+.store-notify{margin-top:18px;background:var(--pan);border:1px dashed var(--pri);border-radius:18px;padding:18px 20px}
+
+/* ============================================================
+   ONBOARDING RUOLI + PIANI BASE/PRO
+   ============================================================ */
+.ob-roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ob-role{background:var(--bg);border:1.5px solid var(--ln);border-radius:18px;padding:14px;cursor:pointer;display:grid;gap:6px;text-align:left;transition:.15s;font:inherit;color:inherit}
+.ob-role:hover{border-color:var(--pri)}
+.ob-role.on{border-color:var(--pri);background:var(--pan);box-shadow:0 0 0 2px var(--pri) inset}
+.ob-role b{font-size:15px}
+.ob-role span{font-size:12px;color:var(--mu)}
+.ob-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ob-tile{background:var(--bg);border:1.5px solid var(--ln);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.ob-tile.pro{border-color:var(--pri);background:var(--pan)}
+.ob-price{font:800 26px 'Barlow Condensed',sans-serif;color:var(--pri);margin:0}
+@media(max-width:640px){.ob-roles{grid-template-columns:1fr}}
+
+/* ============================================================
+   CONTENUTI ESERCIZI BLOCCATI (FREE vs PRO)
+   ============================================================ */
+.pro-lockbox{position:relative;border-radius:14px;padding:12px 14px;background:var(--bg);border:1px dashed var(--hl);color:var(--mu);font-size:13.5px}
+.pro-lockbox b{color:var(--hl)}
+.photo-duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.photo-duo figure{margin:0}
+.photo-duo img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:var(--pan);display:block}
+.photo-duo figcaption{text-align:center;font-size:12px;font-weight:700;color:var(--mu);margin-top:5px}
+.photo-single img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:var(--pan);display:block}
+.photo-single figcaption{text-align:center;font-size:12px;font-weight:700;color:var(--mu);margin-top:5px}
+.src-tag{display:inline-block;font-size:11px;font-weight:700;background:var(--pan);color:var(--pri);border-radius:999px;padding:3px 10px;margin-left:6px}
+
+/* ============================================================
+   INFO-PLAN: FONDAMENTI GENERAZIONE SCHEDA (v16)
+   ============================================================ */
+.plan-info{background:var(--cd);border:1px solid var(--ln);border-radius:20px;padding:16px 18px;margin-bottom:14px;display:grid;gap:12px}
+.plan-info h4{margin:0}
+.pi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.pi-card{background:var(--bg);border:1px solid var(--ln);border-radius:14px;padding:10px 12px;font-size:13px}
+.pi-card b{color:var(--pri)}
+.pi-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ============================================================
+   CALENDARIO DI RINTRACCIAMENTO
+   ============================================================ */
+.cal-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mu)}
+.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.cal-dot.wod{background:var(--pri)}
+.cal-dot.pes{background:var(--acc)}
+.cal-dot.acc{background:var(--ok)}
+.cal-dot.link{background:#9333EA}
+.cal-dot.scad{background:var(--hl)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-dow{font-size:11px;font-weight:700;color:var(--mu);text-align:center;text-transform:uppercase}
+.cal-day{min-height:56px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:4px 6px;font-size:12px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.cal-day.out{opacity:.35}
+.cal-day.today{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri) inset}
+.cal-day b{font-weight:700}
+.cal-dots{display:flex;flex-wrap:wrap;gap:3px}
+.cal-dots i{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* ============================================================
+   COACH: PANNELLO CLIENTI, SCHEDA CLIENTE, LOG
+   ============================================================ */
+.coach-bar{background:var(--pan);border:1px solid var(--pri);border-radius:20px;padding:14px 18px;margin-bottom:16px;display:grid;gap:12px}
+.coach-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.client-chip{display:inline-flex;align-items:center;gap:6px;background:var(--cd);border:1.5px solid var(--ln);border-radius:999px;padding:6px 14px;cursor:pointer;font:600 13px Figtree,sans-serif}
+.client-chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.client-chip .cstat{font-size:10.5px;border-radius:999px;padding:1px 7px;background:var(--warn);color:#12182B}
+.client-chip .cstat.ok{background:var(--ok);color:#fff}
+.coach-banner{background:#FFF7E6;border:1.5px solid var(--warn);border-radius:14px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+:root[data-theme=dark] .coach-banner{background:#3A2E10;border-color:var(--warn)}
+.log-list{display:grid;gap:6px;max-height:320px;overflow-y:auto}
+.log-item{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:7px 10px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px}
+.consent-list{display:grid;gap:6px}
+.consent-list label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.consent-list input{accent-color:var(--pri);margin-top:3px}
+.code-box{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px dashed var(--pri);border-radius:14px;padding:10px 14px;flex-wrap:wrap}
+.code-box b{font:800 22px 'Barlow Condensed',sans-serif;color:var(--pri);letter-spacing:.08em}
+.link-req{background:var(--cd);border:1.5px solid var(--warn);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;gap:10px}
+
+/* ============================================================
+   CHAT PT <-> ALLENATO + ORARI MESSAGGI + STORICO AI
+   ============================================================ */
+.pt-chat-box{display:grid;gap:10px;background:var(--bg);border:1px solid var(--ln);border-radius:16px;padding:12px}
+.pt-msgs{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.pt-msg{max-width:82%;padding:8px 12px;border-radius:14px;font-size:14px;white-space:pre-line}
+.pt-msg.coach{background:var(--pri);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.pt-msg.athlete{background:var(--cd);border:1px solid var(--ln);align-self:flex-start;border-bottom-left-radius:4px}
+.msg-time{display:block;font-size:10.5px;color:var(--mu);margin-top:4px;text-align:right}
+.pt-msg .msg-time{color:rgba(255,255,255,.75)}
+.pt-msg .msg-time.unread{color:var(--acc)}
+.pt-in{display:flex;gap:8px}
+.pt-in input{flex:1}
+.ai-disclaimer{background:linear-gradient(135deg,rgba(245,158,11,.14),rgba(245,158,11,.05));border-bottom:1px solid var(--ln);padding:10px 18px;font-size:12.5px;color:var(--ink)}
+.ai-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.ai-hist{background:var(--cd);border:1px solid var(--ln);border-radius:20px;padding:16px}
+.ai-hist h4{margin:0 0 4px}
+@media(max-width:860px){.ai-layout{grid-template-columns:1fr}}
+.ai-proposal{border:1.5px dashed var(--pri);background:var(--pan);border-radius:14px;padding:10px 12px;margin:4px 0;max-width:84%;align-self:flex-start}
+.ai-proposal b{color:var(--pri)}
+.ai-proposal ul{margin:6px 0 8px;padding-left:18px;list-style:disc}
+.ai-proposal .mn{margin-top:8px}
+
+/* Toggle audio in modalità allenamento */
+.wo-audio{display:flex;gap:6px;align-items:center;justify-content:center;margin:10px 0 0}

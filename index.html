@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="FORMA 400: genera schede di allenamento su misura tra oltre 400 esercizi (palestra, calisthenics, CrossFit), calcola calorie, macro, acqua, cardio e 1RM, crea la tua dieta su misura e chatta con l'AI Coach.">
-<title>FORMA 400 v15 – Schede, 400 Esercizi, Dieta Su Misura & AI Coach</title>
+<title>FORMA 400 v16 – Schede, Libreria Completa, Dieta Su Misura & AI Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
@@ -16,21 +16,67 @@
 <header>
   <div class="w">
     <div class="logo">FORMA <span id="ex-count">400 ESERCIZI</span><span id="pro-badge" style="display:none" class="pro-badge">⭐ PRO</span></div>
-    <nav>
-      <a href="#crea">Genera</a>
-      <a href="#esercizi">Libreria</a>
-      <a href="#scheda">Scheda <b id="nav-badge" style="color:var(--pri)"></b></a>
-      <a href="#progressi">Progressi</a>
-      <a href="#calorie">Calorie</a>
-      <a href="#acqua">Acqua</a>
-      <a href="#cardio">Cardio</a>
-      <a href="#strumenti">1RM</a>
-      <a href="#pesate">Area Personale</a>
-      <a href="#ai-coach">AI Coach</a>
-      <a href="#metodo" class="nav-pro">⭐ Corso METRA</a>
-      <button class="pro-btn" id="pro-btn" title="Attiva il Sistema METRA PRO con il tuo codice">⭐ PRO</button>
-      <button class="auth-pill" id="auth-btn" title="Accedi al tuo spazio personale">🔒 Accedi</button>
-      <button class="icon-btn" id="theme-btn" title="Cambia tema chiaro/scuro" aria-label="Cambia tema">🌓</button>
+    <nav id="main-nav">
+      <details class="navg">
+        <summary>🏋️ Allenamento</summary>
+        <div class="navm">
+          <a href="#crea">⚡ Genera la scheda</a>
+          <a href="#esercizi">📖 Libreria esercizi</a>
+          <a href="#scheda">🗂 La tua scheda <b id="nav-badge" style="color:var(--pri)"></b></a>
+          <a href="#progressi">📈 Progressi & Dashboard</a>
+        </div>
+      </details>
+      <details class="navg">
+        <summary>📊 Misurazioni</summary>
+        <div class="navm">
+          <a href="#calorie">🔥 Calorie & Macro</a>
+          <a href="#acqua">💧 Acqua</a>
+          <a href="#cardio">❤️ Cardio & Zone</a>
+          <a href="#strumenti">🏋️ 1RM</a>
+        </div>
+      </details>
+      <details class="navg">
+        <summary>👤 Utente & METRA</summary>
+        <div class="navm two">
+          <div>
+            <a href="#pesate">📂 Area Personale</a>
+            <a href="#calendario">🗓 Calendario</a>
+            <a href="#ai-coach">🤖 AI Coach</a>
+          </div>
+          <div>
+            <a href="#metodo" class="nav-pro">⭐ Corso METRA</a>
+            <a href="#store">🛒 Store Online</a>
+            <a href="#" id="nav-onboard-link">🎓 Ruolo & Abbonamento</a>
+          </div>
+        </div>
+      </details>
+      <a href="#store" class="nav-store">🛒 Store <span class="wip-badge">In elaborazione</span></a>
+      <div class="nav-profile">
+        <details class="navg prof" id="nav-prof">
+          <summary id="nav-prof-summary">👤 Profilo</summary>
+          <div class="navm" id="nav-profile-menu">
+            <div id="np-guest">
+              <a href="#" id="np-login">🔒 Accedi</a>
+              <a href="#" id="np-register">✨ Registrati (scegli il ruolo)</a>
+              <a href="#" id="np-pro">⭐ Attiva PRO con un codice</a>
+            </div>
+            <div id="np-user" style="display:none">
+              <div class="np-name" id="np-name">—</div>
+              <div class="np-role" id="np-role">—</div>
+              <a href="#pesate">📂 Area Personale</a>
+              <a href="#" id="np-export">💾 Esporta profilo (.json)</a>
+              <a href="#" id="np-import">📂 Importa profilo</a>
+              <a href="#" id="np-onboard">🎓 Ruolo & Abbonamento</a>
+              <hr>
+              <a href="#" id="np-theme">🌓 Tema chiaro/scuro</a>
+              <a href="#" id="logout-btn" class="np-logout">🚪 Esci dall'account</a>
+            </div>
+          </div>
+        </details>
+        <button class="pro-btn" id="pro-btn" title="Attiva il Sistema METRA PRO con il tuo codice">⭐ PRO</button>
+        <button class="auth-pill" id="auth-btn" title="Accedi al tuo spazio personale">🔒 Accedi</button>
+        <button class="icon-btn" id="theme-btn" title="Cambia tema chiaro/scuro" aria-label="Cambia tema" style="display:none">🌓</button>
+      </div>
     </nav>
   </div>
 </header>
@@ -297,6 +343,7 @@
     </div>
     <div id="personal-area">
       <div class="user-bar" id="user-session-bar"></div>
+      <div id="role-banner"></div>
       <div id="weigh-alert"></div>
       <div class="weigh-grid">
       <div class="cf" style="padding:20px;gap:14px">
@@ -331,6 +378,51 @@
         </div>
         <div class="scatter-wrap" id="w-chart"></div>
       </div>
+      </div>
+
+      <!-- COLLEGAMENTO ALLENATORE (ruolo: allenato) -->
+      <div class="cf" id="link-box" style="display:none;margin-top:22px;gap:16px">
+        <div>
+          <h3>🤝 Collegamento allenatore</h3>
+          <p class="mu" style="margin:2px 0 0">Condividi il tuo codice identificativo con il coach: il collegamento parte con una richiesta Push e diventa attiva SOLO dopo la tua conferma esplicita (con autorizzazioni selettive per ogni monitoraggio, come previsto dalla privacy).</p>
+        </div>
+        <div id="link-body"></div>
+      </div>
+
+      <!-- CHAT PERMANENTE PT <-> ALLENATO -->
+      <div class="cf" id="pt-chat-box" style="display:none;margin-top:22px;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <h3>💬 Chat con il tuo allenatore</h3>
+            <p class="mu" style="margin:2px 0 0">Canale dedicato e persistente con il coach collegato (stato di lettura incluso). Anche questa chat è monitorata con data/ora.</p>
+          </div>
+          <span class="tg" id="pt-chat-badge" style="display:none;background:var(--hl);color:#fff;font-weight:700;margin:0"></span>
+        </div>
+        <div id="pt-chat"></div>
+      </div>
+
+      <!-- CALENDARIO DI RINTRACCIAMENTO -->
+      <div class="cf" id="calendario" style="margin-top:22px;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <h3>🗓 Calendario di rintracciamento</h3>
+            <p class="mu" style="margin:2px 0 0">Presenze, sessioni svolte, pesate, scadenze e storico dei collegamenti, mese per mese.</p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="chip" id="cal-prev" title="Mese precedente">◀</button>
+            <b id="cal-title" style="min-width:150px;text-align:center;font:700 17px 'Barlow Condensed',sans-serif">—</b>
+            <button class="chip" id="cal-next" title="Mese successivo">▶</button>
+          </div>
+        </div>
+        <div class="cal-legend">
+          <span><i class="cal-dot wod"></i>Sessione svolta</span>
+          <span><i class="cal-dot pes"></i>Pesata</span>
+          <span><i class="cal-dot acc"></i>Accesso</span>
+          <span><i class="cal-dot link"></i>Collegamento coach</span>
+          <span><i class="cal-dot scad"></i>Scadenza pesata</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div id="cal-detail"></div>
       </div>
 
       <!-- GENERATORE DIETA PERSONALE SU FABBISOGNO CALORICO -->
@@ -467,6 +559,7 @@
   <div class="w">
     <h2>9. Coach AI Personal Trainer</h2>
     <p class="mu">Nell'interfaccia pubblica è attivo l'assistente AI di base con risposte fisse e indicazioni generiche. Per sbloccare l'AI avanzata con Gemini, registrati o accedi e registra la tua API Gemini personale.</p>
+    <div class="ai-layout">
     <div class="ai-box">
       <div class="ai-head">
         <div style="display:flex;align-items:center;gap:10px">
@@ -478,6 +571,9 @@
         </div>
         <button class="chip" id="ai-clear" style="font-size:12px;padding:5px 12px">Pulisci chat</button>
       </div>
+      <div class="ai-disclaimer" id="ai-disclaimer">
+        ⚠️ <b>Chat monitorata:</b> ogni messaggio viene salvato con <b>data e ora</b>. Al <b>logout</b> la conversazione si azzera e finisce nello <b>storico laterale</b>, eliminato <b>automaticamente dopo 30 giorni</b>. L'AI può proporre modifiche a scheda e profilo: vengono applicate solo dopo la tua conferma esplicita.
+      </div>
       <div class="ai-msgs" id="ai-msgs">
         <div class="msg bot">Ciao! Sono l'assistente di base di FORMA 400. Posso fornirti informazioni generiche su esercizi, progressioni e calcolatori.
 
@@ -486,6 +582,7 @@
       <div class="ai-quick">
         <button type="button" data-prompt="Analizza la mia scheda attuale">📊 Analizza la mia scheda</button>
         <button type="button" data-prompt="Come sblocco le trazioni o il muscle-up?">💪 Progressione trazioni / muscle-up</button>
+        <button type="button" data-prompt="Crea un giorno di allenamento con progressione per chiudere il primo muscle up">🎯 Crea un giorno per il muscle up</button>
         <button type="button" data-prompt="Consigli per verticale e planche">🤸 Verticale & Planche</button>
         <button type="button" data-prompt="Consigli su calorie e proteine per il mio obiettivo">🥗 Consigli dieta & macro</button>
       </div>
@@ -494,24 +591,64 @@
         <button type="submit" class="btn">Invia ➤</button>
       </form>
     </div>
+    <aside class="ai-hist">
+      <h4>🗂 Storico conversazioni</h4>
+      <p class="mu" style="font-size:11.5px;margin:2px 0 10px">Le chat archiviate al logout restano qui per <b>30 giorni</b>, poi vengono eliminate automaticamente.</p>
+      <div class="hist-list" id="ai-hist-list"></div>
+      <button class="chip" id="ai-hist-purge" style="width:100%;justify-content:center;font-size:12px;margin-top:8px">🗑 Elimina subito lo storico</button>
+    </aside>
+    </div>
   </div>
 </section>
 
 </main>
 
-<!-- SEZIONE 10: DASHBOARD PROGRESSI (sistema misurabile) -->
+<!-- SEZIONE 10: STORE ONLINE (in fase di elaborazione) -->
+<section id="store">
+  <div class="w">
+    <h2>10. Store Online <span class="wip-badge big">🚧 In fase di elaborazione</span></h2>
+    <p class="mu">Il negozio ufficiale FORMA METRA è in preparazione: catalogo, carrello e pagamenti non sono ancora attivi e <b>nessun prodotto è acquistabile</b>. Questa sezione è un'anteprima non vincolante.</p>
+    <div class="store-grid">
+      <article class="store-card">
+        <div style="font-size:42px">👕</div>
+        <h3>Abbigliamento tecnico</h3>
+        <p class="mu">T-shirt, Felpe e accessori con il marchio FORMA METRA.</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+      <article class="store-card">
+        <div style="font-size:42px">🏋️</div>
+        <h3>Attrezzi & accessori</h3>
+        <p class="mu">Kit home-gym selezionati: bande, kettlebell, manubri, ganci di trazione.</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+      <article class="store-card">
+        <div style="font-size:42px">📚</div>
+        <h3>Ebook & piani</h3>
+        <p class="mu">Guide didattiche e programmi firmati Sistema METRA (PDF scaricabili).</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+    </div>
+    <div class="store-notify">
+      <p style="margin:0 0 10px;font-weight:600">Vuoi essere avvisato all'apertura?</p>
+      <a class="btn o" id="store-notify-btn" href="#" style="color:var(--pri)">✉️ Avvisami quando lo Store apre</a>
+    </div>
+  </div>
+</section>
+
+<!-- SEZIONE 11: DASHBOARD PROGRESSI (sistema misurabile) -->
 <section id="progressi">
   <div class="w">
-    <h2>10. I tuoi Progressi: tonnellaggio, streak e primati</h2>
+    <h2>11. I tuoi Progressi: tonnellaggio, streak e primati</h2>
     <p class="mu">Il cuore del sistema misurabile: ogni sessione, ogni peso e ogni record diventano dati che puoi osservare, confrontare e battere. Allenati con criterio, non a caso.</p>
+    <div id="coach-wrap"></div>
     <div id="dash-wrap"></div>
   </div>
 </section>
 
-<!-- SEZIONE 11: CORSO SISTEMA METRA (PRO) -->
+<!-- SEZIONE 12: CORSO SISTEMA METRA (PRO) -->
 <section id="metodo">
   <div class="w">
-    <h2>11. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+    <h2>12. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
     <p class="mu">Un corso pratico su fitness, anatomia applicata, biomeccanica e ipertrofia per programmare volumi, carichi e recupero con criterio scientifico, senza schede copiate a caso. Tecnica, periodizzazione, gestione della postura e basi nutrizionali orientate a forza, ricomposizione e massa muscolare — da fonti certe e verificabili. A chiusura del percorso sblocchi il pieno uso dello strumento FORMA per gestire schede, log, PR, tonnellaggio e check: così unisci metodo e strumento in un unico sistema misurabile, su misura e indipendente dalle app generiche.</p>
     <div id="corso-lock" class="auth-gate" style="display:none">
       <div style="font-size:42px">⭐</div>
@@ -536,7 +673,7 @@
   </div>
 </div>
 
-<footer>FORMA 400 offre indicazioni generali di allenamento e benessere a scopo educativo. Prima di iniziare un nuovo programma consulta un medico o un professionista qualificato.</footer>
+<footer>FORMA 400 offre indicazioni generali di allenamento e benessere a scopo educativo. Prima di iniziare un nuovo programma consulta un medico o un professionista qualificato.<br><span style="font-size:12px;opacity:.8">La libreria integra il <b>Free Exercise DB</b> di yuhonas (GitHub), licenza "The Unlicense" (pubblico dominio): foto 0/1 e descrizioni originali servite dal repository ufficiale.</span></footer>
 <dialog id="auth-dlg" style="max-width:440px">
   <div id="auth-dc" style="padding:26px;position:relative">
     <button class="x" id="auth-close" aria-label="Chiudi">✕</button>
@@ -550,6 +687,14 @@
     <form class="auth-form" id="auth-form">
       <label>Email o username<input type="text" id="auth-user" required placeholder="es. mario.rossi@gmail.com" autocomplete="username"></label>
       <label>Password / PIN<input type="password" id="auth-pass" required placeholder="••••••••" autocomplete="current-password"></label>
+      <div id="auth-role-wrap" style="display:none">
+        <label style="font-size:13px;font-weight:700;display:block;margin-bottom:4px">🎯 Chi sei? Scegli il tuo ruolo (potrai cambiarlo nel tuo Profilo)</label>
+        <div class="chips" id="auth-role-chips">
+          <button type="button" class="chip" data-authrole="coach" title="PT / Coach: gestisce schede e log dei clienti collegati">🎯 Allenatore (PT / Coach)</button>
+          <button type="button" class="chip" data-authrole="allenato" title="Atleta seguito da un PT: si collega al coach con richiesta Push">🤝 Allenato (segue un PT)</button>
+          <button type="button" class="chip on" data-authrole="individuale" title="Interfaccia standard senza flussi coach/clienti">🏃 Sportivo individuale</button>
+        </div>
+      </div>
       <div id="auth-err" style="color:var(--hl);font-size:13px;font-weight:600;display:none"></div>
       <button type="submit" class="btn" id="auth-submit" style="justify-content:center;margin-top:4px">🔓 Entra nello spazio personale</button>
       <div id="auth-google-wrap">
@@ -575,6 +720,34 @@
   </div>
 </dialog>
 <dialog id="dlg"><div id="dc"></div></dialog>
+
+<!-- DIALOG ONBOARDING: RUOLI + PIANI BASE/PRO -->
+<dialog id="ob-dlg" style="max-width:680px">
+  <div style="padding:26px;position:relative">
+    <button class="x" id="ob-close" aria-label="Chiudi">✕</button>
+    <h2 style="margin-bottom:6px">🎓 Benvenuto nel Sistema METRA</h2>
+    <p class="mu" style="margin-bottom:16px">Scegli il tuo <b>ruolo</b>: prezzi, pannelli e strumenti si adattano a chi sei. Potrai cambiarlo dal blocco Profilo in alto.</p>
+    <div class="ob-roles" id="ob-roles"></div>
+    <div id="ob-plans" style="display:none">
+      <h4 style="margin-top:20px;margin-bottom:10px">Scegli il tuo piano</h4>
+      <div class="ob-tiles">
+        <div class="ob-tile">
+          <h3>🆓 Piano Base</h3>
+          <p class="mu" style="font-size:13px">Generatore schede basato su principi, libreria completa (FORMA + Free Exercise DB), calcolatori, modalità allenamento con effetti audio, foto posizione iniziale.</p>
+          <button class="btn" id="ob-base" style="margin-top:auto">Continua con il Piano Base</button>
+        </div>
+        <div class="ob-tile pro">
+          <h3>⭐ Piano Pro <span class="pro-badge">consigliato</span></h3>
+          <p class="ob-price" id="ob-price">—</p>
+          <p class="mu" style="font-size:13px">Corso METRA con test di sbarramento, spazio personale completo, dieta su misura, AI Gemini avanzata con azioni dirette su scheda/profilo, foto "contrazione", logica Pro del generatore, sync cloud, pannelli coach/clienti.</p>
+          <button class="btn" id="ob-sub" style="margin-top:auto">✉️ Manda richiesta abbonamento</button>
+          <button class="chip" id="ob-code" style="margin-top:8px">🎟️ Ho già un codice PRO</button>
+        </div>
+      </div>
+      <p class="mu" id="ob-promo" style="font-size:12.5px;margin-top:10px"></p>
+    </div>
+  </div>
+</dialog>
 
 <!-- DIALOG ATTIVAZIONE SISTEMA METRA PRO -->
 <dialog id="pro-dlg" style="max-width:430px">
@@ -603,7 +776,10 @@
 <div id="workout-mode" role="region" aria-label="Modalità allenamento">
   <div class="wo-top">
     <b>🏋️ Modalità Allenamento</b>
-    <button class="chip" data-wo-close>✕ Esci</button>
+    <div style="display:flex;gap:8px">
+      <button class="chip" id="wo-audio-toggle" title="Attiva/disattiva i segnali sonori (serie, recupero, countdown)">🔊 Audio</button>
+      <button class="chip" data-wo-close>✕ Esci</button>
+    </div>
   </div>
   <div id="wo-body"></div>
 </div>
@@ -619,6 +795,8 @@
 <script src="media.js"></script>
 <!-- Corso Sistema METRA (window.FORMA_CORSO): contenuti del corso PRO, PRIMA di main.js -->
 <script src="corso.js"></script>
+<!-- Free Exercise DB di yuhonas integrato (window.FORMA_FREEDB): PRIMA di main.js -->
+<script src="freedb.js"></script>
 <script src="main.js"></script>
 
 </body>

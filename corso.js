@@ -305,3 +305,95 @@ window.FORMA_CORSO={
     }
   ]
 };
+
+/* ============================================================
+   TEST DI SBARRAMENTO — BANCA DOMANDE SEGRETE (v16)
+   Domande NON mostrate prima dell'esame: a ogni sessione di test
+   il sistema estrae 2 varianti casuali da queste banche (diverse a
+   ogni sessione) mescolandole con quelle a vista. Il mancato
+   superamento blocca i moduli successivi (logica in main.js).
+   ============================================================ */
+window.FORMA_CORSO_POOL={
+  m01:[
+    {q:'Nel ciclo METRA, dopo "Programma" viene...',opts:['Esegui','Regola','Misura'],ok:0,spiega:'Ordine: Programma → Esegui → Misura → Regola.'},
+    {q:'Il tonnellaggio si calcola come...',opts:['kg × ripetizioni di ogni serie','peso corporeo × giorni','serie × minuti'],ok:0,spiega:'Σ (carico × ripetizioni) per ogni serie svolta.'},
+    {q:'Cambiare scheda ogni 2 settimane...',opts:['Accelera i progressi','Azzera la continuità dello stimolo','È richiesto dal metodo'],ok:1,spiega:'La progressione richiede settimane di continuità.'}
+  ],
+  m02:[
+    {q:'Il grande dorsale è agonista in...',opts:['Trazioni e rematori','Panca piana','Alzate laterali'],ok:0,spiega:'I dorsali tirano: trazioni, lat machine, rematore.'},
+    {q:'Il volume indiretto significa...',opts:['Serie che colpiscono un muscolo come sinergista','Le serie fatte male','Il riscaldamento'],ok:0,spiega:'Es. i tricipiti ricevono volume indiretto in tutte le spinte.'},
+    {q:'Flettere il gomito con supinazione è azione del...',opts:['Bicipite','Tricipite','Deltoide'],ok:0,spiega:'Il bicipite flette il gomito e supina l\'avambraccio.'}
+  ],
+  m03:[
+    {q:'Tenere il bilanciere lontano dal corpo nel deadlift...',opts:['Accorcia il braccio di leva sulla lombare','Lo allunga e aumenta lo stress sulla colonna','Non cambia nulla'],ok:1,spiega:'Vicino al corpo = leva più corta sulla lombare.'},
+    {q:'Il rimbalzo nella discesa...',opts:['Aumenta il controllo','Elimina tensione e aumenta il rischio','È tecnica avanzata consigliata'],ok:1,spiega:'La fase eccentrica va controllata (2-3 s).'},
+    {q:'Scapole "in tasca" si usano nelle...',opts:['Spinte','Trazioni laterali','Curl'],ok:0,spiega:'Nelle spinte la scapola si stabilizza retratta/depressa.'}
+  ],
+  m04:[
+    {q:'La tensione meccanica è...',opts:['Il principale driver dell\'ipertrofia','Un mito','Solo per la forza'],ok:0,spiega:'Carico vicino al cedimento con tecnica controllata.'},
+    {q:'In deficit calorico il volume consigliato è...',opts:['Più alto','Più basso (10-14 serie per gruppo)','Invariato sempre'],ok:1,spiega:'Con meno recupero disponibile il volume va ridotto.'},
+    {q:'Andare a cedimento su OGNI serie...',opts:['È ottimale','Aggiunge fatica sproporzionata allo stimolo','È obbligatorio per crescere'],ok:1,spiega:'1-2 serie a cedimento reali per gruppo a sessione bastano.'}
+  ],
+  m05:[
+    {q:'Per la forza massimale il recupero consigliato è...',opts:['30 secondi','3-5 minuti','Non serve recuperare'],ok:1,spiega:'Carichi al 85-95% 1RM richiedono recuperi lunghi.'},
+    {q:'Nella doppia progressione il carico si aumenta quando...',opts:['Ogni settimana a prescindere','Chiudi in cima alla finestra di ripetizioni su tutte le serie','Ti senti motivato'],ok:1,spiega:'Prima riempi la finestra di reps, poi +2.5-5% di carico.'},
+    {q:'RPE 9 corrisponde a circa...',opts:['RIR 1','RIR 5','Cedimento completato da 5 reps'],ok:0,spiega:'RPE 9 ≈ 1 ripetizione in riserva (Zourdos 2016).'}
+  ],
+  m06:[
+    {q:'La periodizzazione a blocchi adatta a...',opts:['Atleti intermedi-avanzati','Solo principianti','Chi si allena 1 giorno a settimana'],ok:0,spiega:'Accumulo → intensificazione → prova/scarico.'},
+    {q:'Nel deload si riduce...',opts:['Volume o carico del 30-50% per 1 settimana','Tutto per un mese','Solo i giorni'],ok:0,spiega:'Scarico breve e pianificato, non stop totale.'},
+    {q:'La DUP prevede...',opts:['Intensità diverse alternate nella stessa settimana','Un solo carico per sempre','Cambi esercizi ogni serie'],ok:0,spiega:'Es. pesante/medio/leggero dentro la stessa settimana.'}
+  ],
+  m07:[
+    {q:'Il sonno consigliato per un atleta è...',opts:['4-5 ore','7-9 ore','10-12 ore sempre'],ok:1,spiega:'7-9 ore: la prima variabile da sistemare.'},
+    {q:'Squat e deadlift pesanti chiedono...',opts:['Più recupero sistemico delle macchine','Meno recupero','Recupero uguale a tutto'],ok:0,spiega:'I multiarticolari pesanti stressano l\'intero sistema.'},
+    {q:'Se performance crolla + sonno scarso + dolori articolari...',opts:['Aumenta il volume','Deload e proteggi il sonno','Ignora e continua'],ok:1,spiega:'Sono i segnali di fatica accumulata.'}
+  ],
+  m08:[
+    {q:'Con dolore articolare acuto...',opts:['Tira comunque con carichi alti','Non "tirare via": evita l\'esercizio doloroso e consulta se persiste','Fai stretching aggressivo'],ok:1,spiega:'Il sito non sostituisce una diagnosi professionale.'},
+    {q:'Il filtro malanni di FORMA...',opts:['Esclude automaticamente gli esercizi a rischio','Aumenta i carichi','Cambia il tuo obiettivo'],ok:0,spiega:'La scheda generata rispetta le articolazioni protette.'},
+    {q:'Il core stabilizzatore si allena con...',opts:['Plank, anti-rotazioni e carry','Solo addominali a corpo libero veloci','Salti alti'],ok:0,spiega:'Stabilizzazione: anti-estensione, anti-rotazione, carry.'}
+  ],
+  m09:[
+    {q:'Il punto di saturazione proteico identificato da Morton 2018 è circa...',opts:['0.8 g/kg/die','1.6 g/kg/die','4 g/kg/die'],ok:1,spiega:'~1.6 g/kg/die, utile fino a ~2.2 in deficit.'},
+    {q:'I grassi alimentari non dovrebbero scendere sotto...',opts:['0.8 g/kg per ragioni ormonali','2.5 g/kg','Zero'],ok:0,spiega:'Sotto ~0.8 g/kg l\'apporto lipidico diventa troppo basso.'},
+    {q:'Il trend di peso va valutato...',opts:['Con la pesata di ieri','Su 2-3 settimane di pesate regolari','Ogni ora'],ok:1,spiega:'Il trend, non il singolo giorno.'}
+  ],
+  m10:[
+    {q:'L\'ordine corretto per costruire la scheda è...',opts:['Obiettivo → split → volume → esercizi → progressione','Esercizi preferiti → giorni → obiettivo','Progressione → esercizi → obiettivo'],ok:0,spiega:'Prima le variabili di programma, poi gli esercizi.'},
+    {q:'I suggerimenti 1RM di FORMA calcolano il carico da...',opts:['Le ripetizioni via Epley inversa','Un numero casuale','Il peso corporeo'],ok:0,spiega:'%1RM = 3000/(30+reps): carico e reps restano coerenti.'},
+    {q:'Il ricalcolo del programma si fa ogni...',opts:['Giorno','3-4 settimane sulla Dashboard','Ogni serie'],ok:1,spiega:'Si corregge ciò che si misura, con cadenza settimanale/mensile.'}
+  ]
+};
+
+/* ============================================================
+   APPROFONDIMENTI (v16) — espansione contenuti rielaborata da corsi
+   ufficiali e gratuiti verificati (linee guida pubbliche ACSM, NSCA,
+   ISSN, WHO; contenuti riscritti, non copiati). Fonte video indicata
+   dall'autore: playlist ufficiale del corso (YouTube).
+   ============================================================ */
+window.FORMA_CORSO_EXTRA={
+  video:'https://youtube.com/playlist?list=PLJvHUHPqGtZg&si=NBTenEYx5aI1_xnV',
+  moduli:{
+    m01:`<h4>Approfondimento: dare numeri al ciclo METRA</h4><p>Le linee guida pubbliche più autorevoli (ACSM Guidelines, NSCA Essentials, position stand ISSN) concordano su un impianto comune: <b>obiettivo → variabili di programma → misurazione</b>. Tradotto in pratica settimanale: definisci quante sessioni (frequenza), quanti gruppi per sessione (struttura), quante serie per gruppo (volume), quale intensità (carico/RIR) e quale recupero. Ogni variabile ha una finestra verificabile: frequenza 2-4 sessioni per la maggior parte degli obiettivi generali, volume 10-20 serie per gruppo prioritario, intensità 65-90% 1RM secondo l'obiettivo, recupero 48-72 h per lo stesso distretto. Il valore aggiunto del sistema non è "sapere i numeri" ma <b>registrarli</b>: una variabile non annotata non può essere corretta.</p>
+      <h4>Approfondimento: obiettivo SMART e vincoli reali</h4><p>Prima di generare una scheda, l'obiettivo va reso verificabile (modello SMART: specifico, misurabile, raggiungibile, rilevante, temporizzato): "voglio chiudere 5 trazioni entro 8 settimane" è programabile; "voglio mettermi in forma" non lo è. Attenzione anche ai vincoli: disponibilità settimanale reale, attrezzatura, articolazioni da proteggere, abitudini di sonno. Una scheda che ignora i vincoli viene abbandonata: la costanza (vedi le tre regole del metodo) batte sempre la perfezione teorica.</p>`,
+    m02:`<h4>Approfondimento: catene cinetiche, non solo muscoli</h4><p>Oltre alla mappa dei muscoli, ragiona per <b>catene cinetiche</b>: la catena anteriore (petto, spalle anteriori, tricipiti, quadricipiti, addominali anteriori) spinge e flette; la catena posteriore (dorsali, trapezio, lombari, glutei, femorali, polpacci) tira ed estende. Un programma bilanciato alterna e pareggia i due sistemi nella settimana: questo aggiorna il concetto di "spinta/trazione" a un livello più robusto — non si bilancia solo petto vs schiena, ma l'intera catena. Esempio pratico: dopo una seduta dominata dalla catena anteriore (panca + military + squat profondo), la successiva dà spazio a rematore, stacco rumeno e pull-over.</p>
+      <h4>Approfondimento: come leggere l'etichetta muscolare di un esercizio</h4><p>Nella libreria FORMA ogni esercizio elenca i muscoli in ordine: il primo è l'agonista principale (motore), gli altri sono sinergisti. Regola di programmazione: conta le serie per il gruppo solo quando è agonista o co-agonista dominante; il lavoro di sinergista "paga meno" ma non è nullo — per questo la finestra 10-20 serie settimanali considera il volume diretto e una quota ragionevole dell'indiretto.</p>`,
+    m03:`<h4>Approfondimento: protocollo di riscaldamento in 3 fasi</h4><p>Le linee guida ACSM/NSCA descrivono un riscaldamento efficace come sequenza di tre fasi: <b>1) generale</b> (3-5 min di attività leggera che alza la temperatura corporea: bike, corda, camminata in salita), <b>2) mobilità specifica</b> (stretching dinamico dei distretti coinvolti nella seduta), <b>3) avvicinamento</b> (1-3 serie progressive del primo esercizio con carichi crescenti fino al ~70-80% del carico di lavoro). Il riscaldamento consigliato di FORMA in cima a ogni giorno segue esattamente questa struttura. Lo stretching statico prolungato (< 30 s di tenute intense) prima dei pesi va evitato: può ridurre temporaneamente la produzione di forza.</p>
+      <h4>Approfondimento: ritmo di esecuzione</h4><p>Il ritmo (tempo) di una ripetizione si scrive come 4 numeri: eccentrica / pausa in allungamento / concentrica / pausa in contrazione (es. 3-0-1-0). Per ipertrofia un ritmo controllato in eccentrica (2-3 s) aumenta tempo sotto tensione e controllo; per forza l'eccentrica resta rapida e la concentrica esplosiva. Le note della scheda (campo "Note") sono il posto giusto per fissare il ritmo di ogni esercizio.</p>`,
+    m04:`<h4>Approfondimento: distribuire il volume nella settimana</h4><p>Il volume settimanale per gruppo va distribuito su <b>almeno 2 sessioni</b> (meta-analisi sulla frequenza, Schoenfeld 2016): 14 serie di petto fatte tutte in un giorno producono più fatica inutile che 7+7 in due sedute. Regola pratica: per ogni gruppo, nessuna sessione dovrebbe superare il ~60% del volume settimanale totale del gruppo. La scheda generata da FORMA rispetta già questo criterio negli split Upper/Lower e Push/Pull/Legs; nel bro split il volume per gruppo resta concentrato: se scegli quella struttura, tieni le sessioni a 6-8 serie per gruppo e usa le multi-schede per monitorare la progressione.</p>
+      <h4>Approfondimento: scegliere gli esercizi (selettore, non inventario)</h4><p>Un buon menu esercizi per ogni gruppo: <b>1-2 multiarticolari pesanti</b> (baricentro dello stimolo), <b>1-2 multiarticolari ausiliari</b> (angoli diverse), <b>1 isolamento</b> per integrare. La stabilità degli esercizi di seduta in seduta (stessi movimenti per 4-8 settimane) permette di misurare la progressione; la variazione va pianificata a cambio di blocco, non a caso ogni settimana.</p>`,
+    m05:`<h4>Approfondimento: tabelle percentuali e i loro limiti</h4><p>Le percentuali dell'1RM sono mappe, non leggi: la relazione carico-repetizioni varia per individuo, esercizio e giornata. Usa la tabella del calcolatore 1RM come punto di partenza e correggi con l'RIR osservato: se a "75% = 10 reps" ne fai 15, il tuo 1RM stimato è sottostimato. Le formule (Epley, Brzycki) sono più accurate con serie da 3 a 8 ripetizioni; oltre le 12 tendono a sovrastimare. Per gli esercizi a tempo (plank, hang, hold) la programmazione va in secondi, non in percentuali.</p>
+      <h4>Approfondimento: gestire le cattive giornate</h4><p>Sonno scarso, stress, ritorno da una pausa: la fatica percepita sale e le percentuali "di carta" non reggono. Protocollo pratico: mantieni gli esercizi prescritti, riduci il carico del 5-10% e alza l'RIR target di 1-2 ripetizioni; oppure accorcia la seduta ai soli multiarticolari. Una sessione gestita male che diventa deload parziale è molto meglio di un infortunio o di una settimana saltata.</p>`,
+    m06:`<h4>Approfondimento: pianificare un blocco da 4 settimane</h4><p>Struttura semplice e verificabile: <b>S1-S3</b> progressione (aumenta carico o ripetizioni con la doppia progressione), <b>S4</b> deload (volume -40%, carico -10% oppure stesso carico con -2 serie per esercizio). Il blocco successivo riparte con +1 serie per gruppo prioritario o con esercizi agli angoli diverse (varianti correttive). In FORMA: duplica la scheda come "Deload S4" nelle multi-schede, riduci le serie e applica la settimana di scarico quando la Dashboard lo indica (tonnellaggio stagnante o fatica alta).</p>
+      <h4>Approfondimento: quando cambiare esercizio (varianti correttive)</h4><p>Cambia esercizio solo per cause motivate: <b>1) dolore o fastidio articolare</b> ricorrente su quel movimento → variante più congeniale (es. da bilanciere a manubri o macchina), <b>2) stallo protratto</b> su un'esercizio chiave (>4 settimane senza progressione nonostante il deload) → variante o angolo diverso, <b>3) cambio di obiettivo</b>. Il resto: stabilità. Cambiare per noia è il modo più rapido per perdere il filo della progressione.</p>`,
+    m07:`<h4>Approfondimento: il monitoraggio del recupero</h4><p>Tre indicatori pratici e gratuiti: <b>1) performance</b> (carichi/reps su 2-3 sessioni: il più obiettivo), <b>2) sonno e vigilia</b> (ore dormite e come ti senti al risveglio), <b>3) "segnali muscolari"</b> (dolore articolare — non muscolare — persistente). Formula decisionale: 2 indicatori su 3 in negativo → settimana di volume ridotto (-30-50%). Non serve tecnologia complessa: la coerenza del registro conta più la precisione dello strumento.</p>
+      <h4>Approfondimento: attività leggera nei giorni off</h4><p>Nei giorni di riposo il movimento leggero (camminata 30-45 min, mobilità, attività ricreativa) accelera il recupero percepito senza aggiungere fatica significativa: migliora circolazione e aderenza. Ciò che va evitato è l'"allenamento nascosto": sessioni intense non pianificate che rubano recupero alle sedute chiave.</p>`,
+    m08:`<h4>Approfondimento: autogestione del dolore (regola del 10%)</h4><p>Regola usata in contesti di riattivazione (da rielaborare con il tuo professionista): dolore durante l'esercizio fino a 3/10, che <b>non peggiora</b> dopo la sessione né il giorno dopo, è generalmente gestibile con carichi ridotti; dolore sopra questa soglia o che peggiora nei giorni → escludi il movimento e consulta un fisioterapista/medico. Il filtro malanni di FORMA lavora in prevenzione (esclude gli esercizi a rischio per il distretto protetto); l'autogestione quotidiana resta tua responsabilità insieme al professionista.</p>
+      <h4>Approfondimento: postura in ufficio e in palestra</h4><p>La "postura" non si corregge con esercizi magici ma con <b>variabilità posizionale</b> (cambiare posizione spesso durante la giornata) + forza in range completi + equilibrio di volume. Per chi lavora seduto: pause attive ogni 45-60 min, schienale tirata (rematore, face pull) 2-3 volte a settimana e mobilità toracica. In palestra, la variazione degli angoli (panca inclinata/piana, rematore bilanciere/panca inclinata) protegge le articolazioni più di qualunque "esercizio correttivo" isolato.</p>`,
+    m09:`<h4>Approfondimento: proteine, i numeri pratici</h4><p>Sintesi operativa dalle fonti citate (ISSN 2017, Morton 2018): obiettivo giornaliero <b>1.6-2.2 g/kg</b>; per pasto <b>0.3-0.4 g/kg</b> (20-40 g) distribuito in 3-5 pasti; in deficit calorico o per atleti avanzati tendi alla parte alta del range. Le fonti alimentari complete (carne, pesce, uova, latticini, legumi+cerali combinati) coprono il fabbisogno senza necessità di integrare: la proteina in polvere è praticità, non obbligo. L'idratazione quotidiana indicata dalle linee guida generali parte da ~30-35 ml/kg: il calcolatore Acqua di FORMA la personalizza con allenamento e clima.</p>
+      <h4>Approfondimento: leggere le etichette senza farsi ingannare</h4><p>Tre controlli rapidi: <b>1) porzione dichiarata</b> (spesso sottodimensionata per sembrare "leggera"), <b>2) calorie per 100 g</b> (comparabile tra prodotti), <b>3) ordine degli ingredienti</b> (i primi pesano di più). Per gli sportivi basta questo: il resto del marketing (claim sulla confezione) non cambia i macronutrienti.</p>`,
+    m10:`<h4>Approfondimento: checklist di lancio del tuo programma</h4><p>Prima della prima sessione: <b>1)</b> obiettivo SMART scritto, <b>2)</b> scheda generata e rifinita (volume per gruppo nelle finestre del modulo 4), <b>3)</b> massimali chiave registrati (i 3-5 esercizi principali), <b>4)</b> agenda con giorni e orari reali, <b>5)</b> promemoria pesate impostato nello Spazio Personale. Dopo 2 settimane: primo confronto sulla Dashboard. Dopo 4: blocco completato → deload → nuovo blocco. Il sistema è completo quando gira senza pensieri: metodo, strumento, dati.</p>
+      <h4>Approfondimento: errori da evitare nel primo mese</h4><p>I tre errori più comuni dei principianti metodici: <b>1) troppe variabili subito</b> (cambi obiettivo, split e dieta insieme: impossibile capire cosa funziona), <b>2) sottovalutare il recupero</b> (6 sessioni intense con 6 ore di sonno: il corpo non segue), <b>3) non registrare</b> (senza dati la settimana 3 assomiglia alla settimana 1). Correzione: una variabile alla volta, recupero pianificato come le sessioni, tutto su FORMA.</p>`
+  }
+};

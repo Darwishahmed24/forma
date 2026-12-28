@@ -23,7 +23,8 @@ const EQ={
   mn:'Manubri',
   bl:'Bilanciere',
   kb:'Kettlebell',
-  cb:'Cavi / Macchine'
+  cb:'Cavi / Macchine',
+  ot:'Bande & Attrezzi vari'
 };
 const LV=['','Principiante','Intermedio','Avanzato'];
 const GRP=['Petto','Schiena','Spalle','Braccia','Gambe','Core'];
@@ -46,7 +47,7 @@ const GN={
 const LVN={
   1:'Principiante (Base)',
   2:'Intermedio (Fino a lv. 2)',
-  3:'Avanzato (Tutti i 350)'
+  3:'Avanzato (Tutti gli esercizi)'
 };
 
 
@@ -60,9 +61,21 @@ const GR=FORMA_DB.GR,D=FORMA_DB.D,EX=FORMA_DB.EX;
 /* Media reali (media.js): foto per esercizio + link video YouTube */
 const FORMA_MEDIA=(typeof window!=='undefined'&&window.FORMA_MEDIA)||{photo:()=>'',videoUrl:n=>'https://www.youtube.com/results?search_query='+encodeURIComponent(n||'esercizio'),generic:''};
 
+/* ============================================================================
+   FREE EXERCISE DB (yuhonas, GitHub — licenza "The Unlicense", pubblico dominio):
+   897 esercizi integrati con doppia foto (0 = posizione iniziale, 1 = contrazione)
+   servita in hotlink da raw.githubusercontent.com. Unione al database FORMA.
+   ============================================================================ */
+const FREEDB=(typeof window!=='undefined'&&Array.isArray(window.FORMA_FREEDB))?window.FORMA_FREEDB:[];
+FREEDB.forEach((f,k)=>{
+  if(!f||!f.n)return;
+  f.i=EX.length;
+  EX.push(f);
+});
+
 $('#ex-count').textContent=EX.length+' ESERCIZI';
 /* Numero di esercizi DI BASE del database (mai hardcoded altrove: il conteggio
-   reale mostrato all'utente è sempre EX.length, cioè base + esercizi creati con l'AI) */
+   reale mostrato all'utente è sempre EX.length, cioè base + freedb + custom AI) */
 const EX_BASE_N=EX.length;
 /* Normalizza il nome di un esercizio per confronti/anti-duplicati */
 const normExName=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -94,7 +107,7 @@ let cloudCreated = '';    // data di creazione del profilo
 let cloudData = null;     // ultimo payload dati caricato dal cloud
 const defaultState = () => ({
   goal:'massa', maxLv:3, nd:4, split:'auto',
-  eq:{cl:1,sb:1,mn:1,bl:1,kb:1,cb:1},
+  eq:{cl:1,sb:1,mn:1,bl:1,kb:1,cb:1,ot:1},
   day:0, plan:[], favs:[], q:'', g:'Tutti', e:'Tutti', lv:0, onlyFav:false, onlyCF:false, limit:24,
   theme:'auto', history:[], chatHistory:[], weights:[], wFreq:7, geminiKey:'', dietPrefs:null, dietPlan:null,
   ail:{gk:0,sc:0,sp:0,po:0}, rmRecords:{}, customEx:[],
@@ -102,10 +115,20 @@ const defaultState = () => ({
      schede = archivio multi-scheda (la scheda attiva resta in st.plan). */
   pro:{active:false,code:'',date:''}, corso:{}, wGoal:3,
   schede:[], schedaCur:'',
+  /* v16: ruoli (coach | allenato | individuale), onboarding, consensi privacy,
+     telemetria locale, storico chat AI archiviate (TTL 30 giorni), collegamenti. */
+  role:'individuale', onboarded:false,
+  consenso:{accessi:false, azioni:false, chat:false},
+  telemetry:[], chatSessions:[], linkCode:'', clients:[], proRequests:[], proAudit:[],
+  audioFx:true,
   bodyProfile: { sex:'m', age:28, w:75, h:178, act:1.55, calGoal:'bulk', watMin:60, watClim:'0', crdSteps:7000, crdGoal:'definizione', rmW:60, rmR:8 }
 });
 
 let st = defaultState();
+/* v16 — stato pannelli ruoli/chat/calendario (dichiarato presto: usato dall'init) */
+let linkUnsub=null, chatUnsub=null, selClient=null, calOffset=0, lastTelemetrySync=0;
+const TELEMETRY_MAX=300;
+const CAL_DOW=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 
 function loadUserState(){
   // Utente connesso -> dati dal cloud; ospite -> valori predefiniti (nulla salvato).
@@ -114,7 +137,7 @@ function loadUserState(){
     const s = cloudData;
     Object.assign(st, {
       goal:s.goal||'massa', maxLv:s.maxLv||3, nd:s.nd||4, split:s.split||'auto',
-      eq:Object.assign({cl:1,sb:1,mn:1,bl:1,kb:1,cb:1},s.eq||{}),
+      eq:Object.assign({cl:1,sb:1,mn:1,bl:1,kb:1,cb:1,ot:1},s.eq||{}),
       plan:Array.isArray(s.plan)?s.plan:[], favs:Array.isArray(s.favs)?s.favs:[],
       theme:s.theme||'auto', history:Array.isArray(s.history)?s.history:[],
       chatHistory:Array.isArray(s.chatHistory)?s.chatHistory:[], weights:Array.isArray(s.weights)?s.weights:[], wFreq:Number(s.wFreq)||7,
@@ -128,6 +151,16 @@ function loadUserState(){
       wGoal:Math.min(7,Math.max(1,+s.wGoal||3)),
       schede:Array.isArray(s.schede)?s.schede:[],
       schedaCur:typeof s.schedaCur==='string'?s.schedaCur:'',
+      role:['coach','allenato','individuale'].includes(s.role)?s.role:'individuale',
+      onboarded:!!s.onboarded,
+      consenso:(s.consenso&&typeof s.consenso==='object')?Object.assign({accessi:false,azioni:false,chat:false},s.consenso):{accessi:false,azioni:false,chat:false},
+      telemetry:Array.isArray(s.telemetry)?s.telemetry:[],
+      chatSessions:Array.isArray(s.chatSessions)?s.chatSessions:[],
+      linkCode:typeof s.linkCode==='string'?s.linkCode:'',
+      clients:Array.isArray(s.clients)?s.clients:[],
+      proRequests:Array.isArray(s.proRequests)?s.proRequests:[],
+      proAudit:Array.isArray(s.proAudit)?s.proAudit:[],
+      audioFx:s.audioFx!==false,
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
@@ -223,6 +256,13 @@ function purgeLegacyLocalKeys(){
 loadUserState();
 
 const save=()=>{
+  // Modalità coach: si sta modificando la scheda di un CLIENTE collegato ->
+  // nessuna scrittura sul proprio profilo: la scheda va sul link coach-atleta.
+  if(typeof coachView!=='undefined'&&coachView){
+    if(typeof saveClientScheda==='function')saveClientScheda(true);
+    updateBadges();
+    return;
+  }
   // Cloud only: ogni modifica viene accodata (max una scrittura ogni 12s) e
   // scritta su Firestore in users/{uid}: la persistenza su cloud è PRO.
   syncScheda();          // la scheda attiva resta sempre specchiata nell'archivio
@@ -235,6 +275,219 @@ const save=()=>{
   updateBadges();
 };
 
+/* ============================================================================
+   v16 — MODALITÀ COACH (scheda cliente aperta), TELEMETRIA, ONBOARDING,
+   EFFETTI AUDIO CON DUCKING, STORICO CHAT (TTL 30 GIORNI), CALLENDARIO.
+   PLAN()/DAY(): mentre il coach ha aperto la scheda di un cliente, TUTTI gli
+   handler di modifica operano sul piano del cliente invece che su st.plan.
+   ============================================================================ */
+let coachView=null; // {linkId, name, plan, day} oppure null
+const PLAN=()=>coachView?coachView.plan:st.plan;
+const DAY=()=>coachView?coachView.day:st.day;
+
+/* ---- Telemetria (GDPR: solo categorie con consenso attivo vengono sincronizzate al coach) ---- */
+let sessStart=Date.now();
+function track(tipo,det){
+  try{
+    st.telemetry=st.telemetry||[];
+    st.telemetry.push({t:Date.now(),tipo,det:String(det||'').slice(0,80),sess:Math.round((Date.now()-sessStart)/1000)});
+    if(st.telemetry.length>TELEMETRY_MAX)st.telemetry.splice(0,st.telemetry.length-TELEMETRY_MAX);
+    save();
+    if(typeof syncTelemetryToCoach==='function')syncTelemetryToCoach();
+  }catch(e){}
+}
+function flushSession(){
+  if(!currentUser)return;
+  const sec=Math.round((Date.now()-sessStart)/1000);
+  if(sec<10)return;
+  st.telemetry=st.telemetry||[];
+  st.telemetry.push({t:Date.now(),tipo:'sessione',det:sec+' s attivi',sess:sec});
+  if(st.telemetry.length>TELEMETRY_MAX)st.telemetry.splice(0,st.telemetry.length-TELEMETRY_MAX);
+  sessStart=Date.now();
+  save();
+  if(typeof syncTelemetryToCoach==='function')syncTelemetryToCoach();
+}
+setInterval(()=>{if(currentUser&&document.visibilityState==='visible')flushSession();},5*60*1000);
+
+/* ---- Richiesta abbonamento (mailto verso l'email aziendale) ---- */
+function sendSubRequest(){
+  const role=st.role||'individuale', P=ROLES[role];
+  const body=[
+    'Richiesta abbonamento Sistema METRA PRO',
+    '----------------------------------------',
+    'Ruolo: '+roleName(role),
+    'Piano richiesto: Pro',
+    'Prezzo annuale: '+P.anno+' €/anno (in alternativa '+P.mese+' €/mese)',
+    'Promo lancio: primi 2 mesi a '+P.promo+' €/mese',
+    'Nome utente: '+(currentUser||'—'),
+    'ID utente: '+(currentUid||'non ancora registrato'),
+    'Codice PRO: '+(st.pro&&st.pro.code?st.pro.code:'nessuno (da assegnare)'),
+    'Data richiesta: '+new Date().toLocaleString('it-IT'),
+    'Email account: '+(cloudEmail||'—')
+  ].join('\n');
+  const subj='Richiesta abbonamento PRO FORMA METRA — '+roleName(role);
+  const url='mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+  window.location.href=url;
+  st.proRequests=st.proRequests||[];
+  st.proRequests.push({date:new Date().toISOString(),role,piano:'pro'});
+  save();
+  toast('✉️ Richiesta preparata: si apre il tuo programma email verso '+AZIENDA_EMAIL);
+}
+
+/* ---- Onboarding: ruoli + piani Base/Pro ---- */
+let obRole=null;
+function openOnboarding(force){
+  const d=$('#ob-dlg'); if(!d)return;
+  obRole=st.role||'individuale';
+  renderObRoles();
+  $('#ob-plans').style.display='none';
+  if(d.open&&!force)return;
+  d.showModal();
+}
+function renderObRoles(){
+  const box=$('#ob-roles'); if(!box)return;
+  box.innerHTML=Object.keys(ROLES).map(k=>{
+    const R=ROLES[k];
+    return `<button type="button" class="ob-role${obRole===k?' on':''}" data-obrole="${k}">
+      <b>${R.label}</b><span>${R.brief}</span></button>`;
+  }).join('');
+}
+function selectObRole(k){
+  obRole=k;
+  const R=ROLES[k];
+  renderObRoles();
+  $('#ob-plans').style.display='grid';
+  $('#ob-price').innerHTML=`${R.anno} € / anno <span class="mu" style="font:600 14px Figtree,sans-serif">• oppure ${R.mese} € / mese</span>`;
+  $('#ob-promo').innerHTML=`🎁 <b>Promo lancio:</b> i primi 2 mesi a <b>${R.promo} €/mese</b> per il ruolo "${roleName(k)}" (poi ${R.anno} €/anno oppure ${R.mese} €/mese).`;
+}
+function confirmObRole(){
+  st.role=obRole||'individuale';
+  st.onboarded=true;
+  if(st.consenso)st.consenso.chat=true; // chat AI monitorata: consenso d'uso base
+  save();
+  renderRolePanels();
+  updateAuthUI();
+}
+
+/* ---- Logout: archivia la chat, azzera la conversazione, flush sessione ---- */
+async function doLogout(){
+  flushSession();
+  archiveCurrentChat();
+  st.chatHistory=[];
+  track('logout','uscita dall\'account');
+  if(window.FormaCloud?.authLogout) window.FormaCloud.authLogout();
+  if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){try{await window.FormaCloud.flushSave();}catch(e){}}
+  currentUid=null; currentUser=null; cloudData=null; cloudEmail=''; cloudCreated='';
+  if(typeof ptChatUnsub==='function'&&ptChatUnsub()){/* chiude il listener chat PT */}
+  if(typeof stopLinkWatch==='function')stopLinkWatch();
+  coachView=null;
+  sessStart=Date.now();
+  loadUserState();
+  st.chatHistory=[]; // al nuovo accesso la chat riparte da zero
+  applyProfileInputs(); cfg(); lib(); plan(); renderChatHistory(); renderChatSessions(); renderWeights(); initDietUI(); updateAuthUI(); updateAiModeUI();
+  if(typeof renderRolePanels==='function')renderRolePanels();
+  if(typeof renderCourse==='function')renderCourse();
+  toast('🚪 Disconnesso. Chat azzerata e storico archiviato (30 giorni).');
+}
+
+/* ---- Storico conversazioni AI: archiviazione + TTL 30 giorni ---- */
+function archiveCurrentChat(){
+  if(st.chatHistory&&st.chatHistory.length>=2){
+    st.chatSessions=st.chatSessions||[];
+    st.chatSessions.unshift({
+      date:new Date().toISOString(),
+      n:st.chatHistory.length,
+      msgs:st.chatHistory.slice(-60).map(m=>({who:m.who,text:String(m.text||'').slice(0,600),ts:m.ts||Date.now()}))
+    });
+    if(st.chatSessions.length>10)st.chatSessions.length=10;
+  }
+  st.chatHistory=[];
+  purgeChatSessions();
+}
+function purgeChatSessions(){
+  const cut=Date.now()-30*86400000;
+  const before=(st.chatSessions||[]).length;
+  st.chatSessions=(st.chatSessions||[]).filter(s=>{const t=s.date?Date.parse(s.date):Date.now();return !isNaN(t)&&t>=cut;});
+  if(st.chatSessions.length!==before){st.chatHistory=st.chatHistory||[];try{save();}catch(e){}}
+}
+function renderChatSessions(){
+  const box=$('#ai-hist-list'); if(!box)return;
+  purgeChatSessions();
+  const list=st.chatSessions||[];
+  if(!list.length){box.innerHTML='<div class="mu" style="font-size:12px">Nessuna conversazione archiviata. Al logout la chat attiva finisce qui.</div>';return;}
+  box.innerHTML=list.map((s,i)=>`
+    <div class="hist-item"><div><b>${new Date(s.date).toLocaleDateString('it-IT')}</b> <span class="mu">${new Date(s.date).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</span><div class="mu" style="font-size:11px">${s.n} messaggi</div></div>
+    <div style="display:flex;gap:4px"><button class="chip" data-session-view="${i}" style="font-size:11px;padding:3px 8px">👁</button><button class="chip" data-session-del="${i}" style="font-size:11px;padding:3px 8px;color:var(--hl)">✕</button></div></div>`).join('');
+}
+function viewChatSession(i){
+  const s=(st.chatSessions||[])[i]; if(!s)return;
+  $('#dc').innerHTML=`<button class="x" data-close aria-label="Chiudi">✕</button>
+    <div style="display:grid;gap:10px;max-height:70vh;overflow-y:auto">
+      <h2 style="padding-right:40px">Conversazione del ${new Date(s.date).toLocaleString('it-IT')}</h2>
+      ${s.msgs.map(m=>`<div class="msg ${m.who}">${esc(m.text)}<span class="msg-time">${m.ts?new Date(m.ts).toLocaleString('it-IT'):''}</span></div>`).join('')}
+    </div>`;
+  $('#dlg').showModal();
+}
+
+/* ---- Effetti audio con ducking (fallback interno: le app musicali esterne non sono controllabili) ---- */
+let audioCtx=null;
+function getAudioCtx(){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    return audioCtx;
+  }catch(e){return null;}
+}
+function duckInternalMedia(){ // media della pagina (se l'utente usa un player interno)
+  try{
+    document.querySelectorAll('audio,video').forEach(el=>{
+      if(!el.paused&&!el.dataset.fxDucked){el.dataset.fxDucked='1';el.dataset.fxPrevVol=el.volume;el.volume=0.2;}
+    });
+  }catch(e){}
+}
+function unduckInternalMedia(){
+  try{
+    document.querySelectorAll('audio,video').forEach(el=>{
+      if(el.dataset.fxDucked){el.volume=parseFloat(el.dataset.fxPrevVol)||1;delete el.dataset.fxDucked;delete el.dataset.fxPrevVol;}
+    });
+  }catch(e){}
+}
+function fxBeep(freqs,dur,vol){
+  if(!st.audioFx)return;
+  const ctx=getAudioCtx(); if(!ctx)return;
+  duckInternalMedia();
+  freqs.forEach((f,idx)=>{
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sine';osc.frequency.value=f;
+    gain.gain.setValueAtTime(vol,ctx.currentTime+idx*dur);
+    gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+idx*dur+dur*1.3);
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.start(ctx.currentTime+idx*dur);
+    osc.stop(ctx.currentTime+idx*dur+dur*1.35);
+  });
+  setTimeout(unduckInternalMedia,freqs.length*dur*1000+700);
+}
+const FX={
+  ser:()=>fxBeep([660,880],0.14,0.16),                       // serie completata
+  rest:()=>fxBeep([880,1174],0.18,0.18),                    // recupero terminato
+  count:()=>fxBeep([440],0.08,0.12),                        // ultime 3 secondi
+  start:()=>fxBeep([523,659,784],0.13,0.15)                 // avvio sessione
+};
+function playBeep(){ // compatibilità: recupero terminato (usato dal timer)
+  FX.rest();
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);
+}
+
+/* ---- Nav: chiudi i dropdown del menu quando si clicca altrove o su una voce ---- */
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('.navm a')||ev.target.closest('.navm .btn')||ev.target.closest('.navm .chip')){
+    $$('.navg[open]').forEach(d=>d.open=false);
+    return;
+  }
+  $$('.navg[open]').forEach(d=>{if(!d.contains(ev.target))d.open=false;});
+});
+
+
 function updateAuthUI(){
   const btn = $('#auth-btn');
   const lockBox = $('#personal-lock');
@@ -242,6 +495,7 @@ function updateAuthUI(){
   const sessionBar = $('#user-session-bar');
   if(!btn || !lockBox || !areaBox) return;
 
+  const npGuest=$('#np-guest'), npUser=$('#np-user');
   if(currentUser){
     btn.classList.add('logged');
     btn.innerHTML = `👤 ${esc(currentUser)}`;
@@ -249,21 +503,30 @@ function updateAuthUI(){
     lockBox.style.display = 'none';
     if(sessionBar){
       sessionBar.innerHTML = `
-        <div>👤 Spazio personale di <b>${esc(currentUser)}</b> <span class="mu">• Account cloud: dati sincronizzati su tutti i dispositivi (${st.weights.length} pesate, ${st.history.length} allenamenti)</span></div>
+        <div>👤 Spazio personale di <b>${esc(currentUser)}</b> <span class="tg" style="margin:0;background:var(--pan);color:var(--pri);font-weight:700">Ruolo: ${roleName(st.role)}</span> <span class="mu">• (${st.weights.length} pesate, ${st.history.length} allenamenti)</span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="chip" id="export-profile-btn" style="color:var(--pri);font-size:12px;padding:5px 12px" title="Scarica backup completo di credenziali, schede, pesate, storico e dieta">💾 Esporta Profilo (.json)</button>
           <button class="chip" id="import-profile-btn" style="font-size:12px;padding:5px 12px" title="Carica un file backup profilo JSON">📂 Importa Profilo</button>
-          <button class="chip" id="logout-btn" style="color:var(--hl);font-size:12px;padding:5px 12px">🚪 Esci (Blocca area)</button>
+          <button class="chip" id="onboard-btn" style="color:var(--pri);font-size:12px;padding:5px 12px" title="Cambia ruolo o piano">🎓 Ruolo & Abbonamento</button>
         </div>`;
+    }
+    if(npGuest)npGuest.style.display='none';
+    if(npUser){
+      npUser.style.display='block';
+      const nm=$('#np-name'); if(nm)nm.textContent=currentUser;
+      const rl=$('#np-role'); if(rl)rl.textContent='Ruolo: '+roleName(st.role)+(isPro()?' • ⭐ PRO':' • Piano Base');
     }
   } else {
     btn.classList.remove('logged');
     btn.innerHTML = '🔒 Accedi';
     btn.title = 'Accedi al tuo spazio personale';
     lockBox.style.display = 'grid';
+    if(npGuest)npGuest.style.display='block';
+    if(npUser)npUser.style.display='none';
   }
   /* Il gated PRO decide quale box è visibile: login -> pro-lock -> area personale */
   proUI();
+  if(typeof renderRolePanels==='function')renderRolePanels();
   if(typeof updateGoogleBtn === 'function') updateGoogleBtn();
 }
 
@@ -277,6 +540,7 @@ function openAuthModal(mode = 'login'){
   $('#tab-reg').classList.toggle('on', mode === 'register');
   $('#auth-title').textContent = mode === 'login' ? 'Accedi al tuo Spazio Personale' : 'Crea Profilo Personale';
   $('#auth-submit').textContent = mode === 'login' ? '🔓 Entra nello spazio personale' : '✨ Crea profilo e accedi';
+  const rw=$('#auth-role-wrap'); if(rw)rw.style.display = mode === 'register' ? 'block' : 'none';
   $('#auth-dlg').showModal();
   setTimeout(()=>$('#auth-user').focus(), 50);
 }
@@ -383,6 +647,21 @@ function sha256hex(ascii){
 }
 function normProCode(s){return String(s||'').toUpperCase().replace(/\s+/g,'').replace(/[^A-Z0-9-]/g,'');}
 const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
+
+/* ============================================================================
+   RUOLI E PIANI (v16): coach | allenato | individuale. Prezzi differenziati
+   con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
+   riceve le richieste di abbonamento: sostituiscilo con quello reale.
+   ============================================================================ */
+const AZIENDA_EMAIL='info@forma-metra.it'; // TODO proprietario: inserire l'email aziendale reale
+const ROLES={
+  coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
+  allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},
+  individuale:{label:'🏃 Sportivo individuale',brief:'Interfaccia standard di FORMA, senza flussi di collegamento coach/clienti.',mese:12,anno:100,promo:5}
+};
+const roleName=r=>ROLES[r]?ROLES[r].label.replace(/^[^\s]+\s/,''):r;
+/* Attivazione diagnostica: il ruolo "allenato/coach" non cambia i permessi lato
+   cloud: i dati restano SOLO nel proprio documento users/{uid} (firestore.rules). */
 function activatePro(raw){
   const code=normProCode(raw);
   if(!code){toast('Scrivi il codice PRO ricevuto.');return false;}
@@ -391,10 +670,32 @@ function activatePro(raw){
     toast('⛔ Codice PRO non valido. Controlla e riprova (es. METRA-XXXX-XXXX).');
     return false;
   }
-  st.pro={active:true,code,date:todayStr()};
-  save();proUI();
-  renderCourse();
-  toast('⭐ PRO attivato! Corso Sistema METRA e spazio personale sbloccati.');
+  /* Codice MONOUSO: vincolo permanente all'account al primo riscatto valido.
+     Se il cloud è disponibile il vincolo vive su Firestore (proCodes/{hash}),
+     altrimenti resta locale sul profilo. Audit log locale + cloud. */
+  const doLocalActivate=()=>{
+    st.pro={active:true,code,date:todayStr(),hash:h};
+    st.proAudit=st.proAudit||[];
+    st.proAudit.push({code,date:new Date().toISOString(),uid:currentUid||'locale',via:window.FormaCloud&&window.FormaCloud.available()?'cloud':'locale'});
+    save();proUI();
+    renderCourse();
+    toast('⭐ PRO attivato! Corso Sistema METRA e spazio personale sbloccati.');
+  };
+  if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){
+    toast('⏳ Verifica codice PRO (monouso)...');
+    window.FormaCloud.claimProCode(h,currentUid,cloudEmail||currentUser).then(res=>{
+      if(res.ok){ doLocalActivate(); }
+      else if(res.reason==='used'){
+        toast('⛔ Codice già usato: è vincolato in modo permanente a un altro account. '+(res.you?'(era già attivato su questo profilo)':''));
+        if(res.you) doLocalActivate();
+      }else{
+        doLocalActivate();
+        toast('⚠️ Verifica cloud non riuscita ('+(res.reason||'rete')+'): PRO attivato localmente sul tuo profilo.');
+      }
+    }).catch(()=>doLocalActivate());
+    return true;
+  }
+  doLocalActivate();
   return true;
 }
 /* Tutte le UI che dipendono dallo stato PRO (badge, gate, sezioni) */
@@ -468,6 +769,7 @@ function schedaSwitcherHTML(){
   </div>`;
 }
 function switchScheda(id){
+  if(coachView)return toast('Chiudi la vista cliente prima');
   syncScheda();
   const t=st.schede.find(s=>s.id===id); if(!t)return;
   st.schedaCur=id; st.plan=t.plan||[]; st.day=t.day||0;
@@ -475,6 +777,7 @@ function switchScheda(id){
   toast('📋 Scheda "'+t.n+'" caricata');
 }
 function addScheda(){
+  if(coachView)return toast('Chiudi la vista cliente prima');
   syncScheda();
   const id='s'+Date.now().toString(36);
   st.schede.push({id,n:'Scheda '+(st.schede.length+1),plan:[],day:0});
@@ -483,6 +786,7 @@ function addScheda(){
   toast('✅ Nuova scheda creata: aggiungi giorni ed esercizi');
 }
 function delScheda(){
+  if(coachView)return toast('Chiudi la vista cliente prima');
   if(st.schede.length<=1)return toast('Serve almeno una scheda');
   const i=schedaIdx(); const del=st.schede[i];
   st.schede.splice(i,1);
@@ -593,10 +897,13 @@ function renderDash(){
    ============================================================================ */
 let wo=null;
 function openWorkout(){
+  if(coachView)return toast('Chiudi la vista cliente per allenarti nella tua scheda');
   const d=st.plan[st.day];
   if(!d||!d.x.length)return toast('La scheda del giorno è vuota: aggiungi esercizi prima');
   wo={ex:0,ser:0};
   $('#workout-mode').classList.add('on');
+  const at=$('#wo-audio-toggle'); if(at)at.textContent=st.audioFx?'🔊 Audio':'🔇 Audio';
+  FX.start();
   renderWorkout();
 }
 function closeWorkout(){wo=null;$('#workout-mode').classList.remove('on');}
@@ -654,6 +961,7 @@ function woNext(salva){
     if(wv)r.sets[wo.ser].w=wv;
     if(rv)r.sets[wo.ser].reps=rv;
     r.done=true;
+    FX.ser(); // segnale sonoro di serie completata (con ducking automatico)
   }
   const rest=+r.t||60;
   wo.ser++;
@@ -671,10 +979,46 @@ function woNext(salva){
    CORSO SISTEMA METRA (PRO): moduli, quiz, progresso e certificato.
    I contenuti sono in corso.js (window.FORMA_CORSO), le fonti citate per modulo.
    ============================================================================ */
+/* ============================================================================
+   CORSO SISTEMA METRA v16: moduli in SEQUENZA (test di sbarramento).
+   Ogni modulo si apre solo se il precedente è superato. Il test è SEGRETO e
+   VARIABILE: a ogni sessione d'esame vengono estratte 2 domande da una banca
+   nascosta (FORMA_CORSO_POOL) e mescolate con le domande a vista, con ordine
+   di domande e opzioni randomizzato. Massimo 2 tentativi per ciclo: al 2°
+   fallimento si deve rivedere il modulo e riprovare dopo un cooldown di 2 ore.
+   ============================================================================ */
+function moduleUnlocked(idx){
+  if(idx===0)return true;
+  const prev=(window.FORMA_CORSO||{}).moduli[idx-1];
+  return !!(prev&&st.corso&&st.corso[prev.id]&&st.corso[prev.id].done);
+}
+function courseLockInfo(id){
+  const s=(st.corso||{})[id];
+  if(s&&s.lockUntil&&Date.now()<s.lockUntil){
+    const min=Math.ceil((s.lockUntil-Date.now())/60000);
+    return `⛔ Test non superato 2 volte: riprova tra ~${min} min (dalle ${new Date(s.lockUntil).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}). Rivedi il modulo dall'inizio.`;
+  }
+  return '';
+}
+function buildExam(m){
+  const pool=(window.FORMA_CORSO_POOL||{})[m.id]||[];
+  const secret=[];
+  const idxs=pool.map((_,i)=>i).sort(()=>Math.random()-0.5).slice(0,Math.min(2,pool.length));
+  idxs.forEach(i=>secret.push(pool[i]));
+  const qs=m.quiz.concat(secret);
+  /* ordine variabile a ogni sessione + opzioni mescolate (ok remappato) */
+  const shuffled=qs.slice().sort(()=>Math.random()-0.5).map(q=>{
+    const order=q.opts.map((_,i)=>i).sort(()=>Math.random()-0.5);
+    return {q:q.q,spiega:q.spiega,ok:order.indexOf(q.ok),opts:order.map(i=>q.opts[i])};
+  });
+  return shuffled;
+}
+window._exams={};
 function renderCourse(){
   const body=$('#corso-body'); if(!body)return;
   if(!isPro()){ body.innerHTML=''; body.style.display='none'; return; } // niente contenuto nel DOM senza PRO
   const C=window.FORMA_CORSO; if(!C)return;
+  const EXTRA=(window.FORMA_CORSO_EXTRA||{});
   const tot=C.moduli.length;
   const done=C.moduli.filter(m=>st.corso&&st.corso[m.id]&&st.corso[m.id].done).length;
   const pct=Math.round(done/tot*100);
@@ -684,29 +1028,36 @@ function renderCourse(){
         <h3>${esc(C.titolo)}</h3>
         <p class="mu">${esc(C.sub)}</p>
         <div class="prog-bar big" style="max-width:340px"><i style="width:${pct}%"></i></div>
-        <p class="mu" style="font-size:12px;margin:4px 0 0">${done}/${tot} moduli completati (${pct}%)</p>
+        <p class="mu" style="font-size:12px;margin:4px 0 0">${done}/${tot} moduli completati (${pct}%) — supera ogni <b>test di sbarramento</b> per sbloccare il modulo successivo</p>
       </div>
       <div class="cert-mini">${done>=tot?'🏆':'📚'}</div>
     </div>
+    ${EXTRA.video?`<p class="fonte" style="margin-top:0">🎬 <b>Fonti video del corso:</b> <a href="${EXTRA.video}" target="_blank" rel="noopener" style="color:var(--pri)">playlist ufficiale indicata dall'autore (YouTube)</a> — contenuti rielaborati da corsi ufficiali gratuiti verificati (linee guida ACSM/NSCA/ISSN, WHO) in conformità alle licenze.</p>`:''}
     ${C.moduli.map((m,i)=>{
       const s=(st.corso||{})[m.id]||{};
-      return `<details class="corso-mod${s.done?' done':''}"${s.done?' open':''}>
+      const unlocked=moduleUnlocked(i);
+      const lockTxt=courseLockInfo(m.id);
+      const att=s.attempts||0;
+      return `<details class="corso-mod${s.done?' done':''}" data-mod="${m.id}" data-idx="${i}"${s.done?' open':(unlocked&&i===done?' open':'')} ${unlocked?'':'class="corso-mod locked"'}>
         <summary>
-          <span class="mod-num">${s.done?'✅':i+1}</span>
-          <span class="mod-tt"><b>${esc(m.t)}</b><span class="mu">${esc(m.min)} min lettura${s.done?' • quiz '+s.score+'/'+m.quiz.length:''}</span></span>
+          <span class="mod-num">${s.done?'✅':(unlocked?i+1:'🔒')}</span>
+          <span class="mod-tt"><b>${esc(m.t)}</b><span class="mu">${esc(m.min)} min lettura${s.done?' • test superato ('+s.score+'/'+((m.quiz.length)+2)+')':''}${!s.done&&unlocked?' • tentativi nel ciclo: '+att+'/2':''}</span></span>
         </summary>
+        ${unlocked?`
         <div class="corpo">
           <p class="mod-goal">🎯 ${esc(m.goal)}</p>
           ${m.corpo}
+          ${EXTRA.moduli&&EXTRA.moduli[m.id]?EXTRA.moduli[m.id]:''}
           <div class="punti"><h5>💡 Da ricordare</h5><ul>${m.punti.map(p=>`<li>${p}</li>`).join('')}</ul></div>
           <p class="fonte">📚 <b>Fonti:</b> ${m.fonte}</p>
           <div class="quiz" data-quiz="${m.id}">
-            <h5>📝 Quiz — rispondi e verifica</h5>
-            ${m.quiz.map((q,qi)=>`<div class="q"><p><b>${qi+1}.</b> ${esc(q.q)}</p>${q.opts.map((o,oi)=>`<label class="q-opt"><input type="radio" name="qz-${m.id}-${qi}" value="${oi}"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}
-            <div class="q-res mu"></div>
-            <button class="btn" data-quiz-check="${m.id}">Verifica risposte</button>
+            <h5>📝 Test di sbarramento</h5>
+            <p class="mu" style="font-size:12.5px">Le domande sono <b>segrete e variabili</b>: a ogni sessione d'esame il sistema estrae 2 varianti inedite da una banca riservata e mescola ordine e risposte. Servono ≥70% per superare. <b>Max 2 tentativi per ciclo</b>: al 2° fallimento il modulo va riletto dall'inizio e il test riapre dopo un cooldown di 2 ore. Il mancato superamento <b>blocca i moduli successivi</b>.</p>
+            ${lockTxt?`<p class="mu" style="color:var(--hl);font-weight:600">${lockTxt}</p>`:''}
+            <div class="q-area" id="qarea-${m.id}"><button class="btn" data-exam-start="${m.id}" ${lockTxt?'disabled':''}>🎯 Avvia la sessione di test</button></div>
           </div>
-        </div>
+        </div>`:`
+        <div class="corpo"><p class="mu" style="padding:6px 0 10px">🔒 Modulo bloccato: supera prima il test di sbarramento del modulo ${i}.</p></div>`}
       </details>`;
     }).join('')}
     ${done>=tot?`
@@ -721,7 +1072,7 @@ function renderCourse(){
         <span class="mu">${todayStr()}</span>
       </div>
       <button class="btn" onclick="window.print()">🖨️ Stampa / salva PDF</button>
-    </div>`:'<p class="mu" style="text-align:center">Completa tutti i moduli e supera i quiz per sbloccare il <b>certificato Sistema METRA</b>.</p>'}`;
+    </div>`:'<p class="mu" style="text-align:center">Completa tutti i moduli superando i test di sbarramento per sbloccare il <b>certificato Sistema METRA</b>.</p>'}`;
 }
 
 /* Esportazione CSV dello storico (no lock-in: i dati sono dell'utente) */
@@ -818,15 +1169,61 @@ function getWarmup(dayObj) {
   return steps;
 }
 
+/* Fondamenti della generazione (Sezione 4): finestre di volume settimanale per
+   gruppo secondo l'obiettivo, progressione e recupero coerenti. Pro: blocco di
+   periodizzazione + deload + adattamento dinamico. */
+const VOL_TGT={
+  massa:{Petto:12,Schiena:14,Spalle:10,Braccia:14,Gambe:24,Core:8},
+  forza:{Petto:8,Schiena:10,Spalle:8,Braccia:10,Gambe:16,Core:6},
+  definizione:{Petto:10,Schiena:12,Spalle:8,Braccia:12,Gambe:20,Core:10},
+  salute:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:16,Core:8},
+  resistenza:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:16,Core:10},
+  crossfit:{Petto:10,Schiena:12,Spalle:10,Braccia:8,Gambe:20,Core:12}
+};
+function weeklySetsByGroup(plan){
+  const tot={};
+  (Array.isArray(plan)?plan:[]).forEach(p=>p.x.forEach(r=>{if(EX[r.i]){const g=EX[r.i].g;tot[g]=(tot[g]||0)+(+r.s||0);}}));
+  return tot;
+}
+function planInfoHTML(plan){
+  const tgt=VOL_TGT[st.goal]||VOL_TGT.massa;
+  const act=weeklySetsByGroup(plan);
+  const rows=Object.keys(tgt).map(g=>{
+    const a=act[g]||0,t=tgt[g];
+    const inRange=a>=t-2&&a<=t+4;
+    return `<div class="bar" title="Obiettivo ${t} serie/settimana"><span>${g}</span><i style="width:${Math.min(100,a/(t*1.4)*100)}%;background:${inRange?'var(--pri)':'var(--warn)'}"></i><b>${a}/${t}</b></div>`;
+  }).join('');
+  const rec={massa:'recuperi 60-90 s, RIR 1-2',forza:'recuperi 2-4 min, RIR 1-2 su serie pesanti',definizione:'recuperi 45-60 s, ritmo controllato',salute:'recuperi 60 s, tecnica sempre pulita',resistenza:'recuperi 30-45 s, densità alta',crossfit:'recuperi variabili, qualità del movimento prima del volume'}[st.goal]||'';
+  const prog={massa:'Doppia progressione: quando chiudi tutte le serie in cima al range (8-12) su tutte le serie → +2.5-5% di carico e riparti da 8.',forza:'Doppia progressione su 3-6 reps: prima riempi la finestra, poi +2.5-5%. Serie pesanti fresche, mai a cedimento.',definizione:'Progressione su densità e ripetizioni (12-15), carichi moderati, recuperi corti.',salute:'Progressione lenta su qualità e range; carichi conservativi.',resistenza:'Progressione su ripetizioni/secondi e riduzione dei recuperi.',crossfit:'Progressione su tecnica, densità (EMOM/AMRAP) e volume settimanale.'}[st.goal]||'';
+  return `<div class="plan-info">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h4>📐 Fondamenti della scheda (v16, non casuale)</h4>
+      <span class="mu" style="font-size:12px">Livello ${LVN[st.maxLv]} • ${st.nd} giorni • ${GN[st.goal]}</span>
+    </div>
+    <div class="pi-grid">
+      <div class="pi-card"><b>Multiarticolari</b> in apertura di seduta (basi prima di isolamento)</div>
+      <div class="pi-card"><b>Spinta ↔ Trazione</b> bilanciate + catene anteriore/posteriore</div>
+      <div class="pi-card"><b>${esc(rec)}</b></div>
+      <div class="pi-card">${st.ail&&Object.values(st.ail).some(Boolean)?'<b>Malsseri attivi:</b> esercizi a rischio esclusi':'Nessuna limitazione articolare attiva'}</div>
+    </div>
+    <div>
+      <h4 style="margin:0 0 6px">Volume settimanale per gruppo (fatto / finestra obiettivo)</h4>
+      ${rows}
+    </div>
+    <div class="pi-card"><b>Progressione:</b> ${esc(prog)} ${isPro()?'':'<span style="color:var(--hl)">(logiche Pro: periodizzazione a blocchi, deload e adattamento dinamico — attiva PRO)</span>'}</div>
+    ${isPro()?`<div class="pi-card" style="background:var(--pan)"><b>⭐ Periodizzazione Pro:</b> blocco da 4 settimane — S1-S3 progressione (doppia progressione), <b>S4 deload</b> (volume −40%, carico −10%). Se il tonnellaggio nella Dashboard stagna 2-3 settimane o la fatica sale: anticipa il deload. Varianti correttive solo per dolore/stallo; altrimenti stabilità degli esercizi.</div>`:''}
+  </div>`;
+}
+
 function plan(){
   mergeCustom();
-  const P=st.plan;
+  const P=PLAN();
   if(!P.length){
     $('#pl').innerHTML='<div class="empty"><p><b>La tua scheda è ancora vuota.</b></p><p class="mu">Usa il generatore al punto 1 oppure clicca "+ Aggiungi" su qualsiasi esercizio nella libreria.</p></div>';
     return;
   }
-  if(st.day>=P.length)st.day=0;
-  const d=P[st.day];
+  if(DAY()>=P.length)coachView?coachView.day=0:st.day=0;
+  const d=P[DAY()];
   const warmupMins = d.x.length ? 8 : 0;
   const setsSec = d.x.reduce((a,r,idx)=>{
     const sets = +r.s || 3;
@@ -840,25 +1237,27 @@ function plan(){
   const doneCount=d.x.filter(r=>r.done).length;
   const warmupSteps=getWarmup(d);
 
-  const tot={};
-  P.forEach(p=>p.x.forEach(r=>{const g=EX[r.i].g;tot[g]=(tot[g]||0)+(+r.s||0)}));
+  const tot=weeklySetsByGroup(P);
   const mx=Math.max(1,...Object.values(tot));
 
   $('#pl').innerHTML=`
-    ${schedaSwitcherHTML()}
+    ${coachView?`<div class="coach-banner"><div>✏️ Stai modificando la scheda del cliente <b>${esc(coachView.name)}</b> — le modifiche vengono salvate sulla sua scheda collegata (lui le applica con un clic).</div>
+      <div style="display:flex;gap:8px"><button class="btn" style="padding:7px 14px;font-size:13px" data-coach-save>💾 Salva sul cliente</button><button class="chip" data-coach-close style="color:var(--hl)">✕ Chiudi vista cliente</button></div></div>`:''}
+    ${!coachView?planInfoHTML(P):''}
+    ${!coachView?schedaSwitcherHTML():''}
     <div class="tabs-bar">
-      ${P.map((p,i)=>`<button class="tab${i==st.day?' on':''}" data-day="${i}">${p.n} <span style="opacity:.65;font-size:13px">(${p.x.length})</span></button>`).join('')}
+      ${P.map((p,i)=>`<button class="tab${i==DAY()?' on':''}" data-day="${i}">${p.n} <span style="opacity:.65;font-size:13px">(${p.x.length})</span></button>`).join('')}
       <button class="tab tab-add" data-newday>+ Giorno</button>
     </div>
 
     <div class="day-head">
       <div class="day-title">
-        <input type="text" value="${esc(d.n)}" data-rename="${st.day}" aria-label="Nome giorno" title="Clicca per rinominare il giorno">
+        <input type="text" value="${esc(d.n)}" data-rename="${DAY()}" aria-label="Nome giorno" title="Clicca per rinominare il giorno">
         <span class="mu">${doneCount}/${d.x.length} completati</span>
       </div>
       <div class="day-actions">
-        <button class="btn" style="padding:7px 14px;font-size:13px" data-workout title="Segui la seduta serie per serie, a schermo intero">▶ Modalità Allenamento</button>
-        <button class="btn" style="padding:7px 14px;font-size:13px" data-finishday title="Salva sessione nello storico e azzera spunte">🏆 Concludi & Salva</button>
+        ${coachView?'':`<button class="btn" style="padding:7px 14px;font-size:13px" data-workout title="Segui la seduta serie per serie, a schermo intero">▶ Modalità Allenamento</button>`}
+        <button class="btn" style="padding:7px 14px;font-size:13px" data-finishday title="${coachView?'Salva la scheda sul cliente':'Salva sessione nello storico e azzera spunte'}">${coachView?'💾 Salva sul cliente':'🏆 Concludi & Salva'}</button>
         <button class="chip" data-dupday title="Duplica questo giorno">❐ Duplica giorno</button>
         <button class="chip" data-cleardone title="Azzera spunte completamento">↺ Reset spunte</button>
         ${P.length>1?`<button class="chip" data-delday style="color:var(--hl)">🗑 Elimina giorno</button>`:''}
@@ -931,30 +1330,38 @@ function plan(){
           <h4>Serie settimanali per gruppo</h4>
           ${GRP.map(g=>`<div class="bar"><span>${g}</span><i style="width:${(tot[g]||0)/mx*100}%"></i><b>${tot[g]||0}</b></div>`).join('')}
         </div>
-        ${st.history.length?`<div>
+        ${!coachView&&st.history.length?`<div>
           <h4>Storico sessioni (${st.history.length})</h4>
           <div class="hist-list">
             ${st.history.slice(0,5).map(h=>`<div class="hist-item"><div><b>${esc(h.day)}</b><div class="mu" style="font-size:11px">${h.date}</div></div><b>${h.sets} serie • ${h.vol} kg</b></div>`).join('')}
           </div>
         </div>`:''}
-        ${rmRegistryHTML()}
-        <div class="mn">
+        ${coachView?'':rmRegistryHTML()}
+        ${coachView?'':`<div class="mn">
           <button class="btn full" data-copy>📋 Copia testo scheda</button>
           <button class="chip" data-print>🖨️ Stampa / PDF</button>
           <button class="chip" data-export>💾 Esporta JSON</button>
           <button class="chip" data-import>📂 Importa JSON</button>
           <button class="chip" data-reset style="color:var(--hl)">🗑 Svuota tutto</button>
-        </div>
+        </div>`}
       </aside>
     </div>`;
 }
 
 const isIso=e=>['plank','hollow','lsit','frontlever','planche','handstand','superman'].includes(e.p)&&/hold|hang|sit|wall|plank|lever|verticale/i.test(e.n);
 
-/* Generazione Scheda Intelligente con priorità ai multiarticolari */
+/* Generazione Scheda basata su PRINCIPI verificabili (v16, Sezione 4):
+   - ingresso: livello, obiettivo, frequenza, attrezzatura, limitazioni, 1RM registrati;
+   - struttura: multiarticolari in apertura, bilanciamento spinta/trazione,
+     volume settimanale nelle finestre per obiettivo, recuperi coerenti;
+   - progressione: finestre reps per obiettivo (GOAL_REPS) + doppia progressione;
+   - Pro: periodizzazione a blocchi + deload (pannello fondamenti nella scheda). */
 function gen(){
+  if(coachView)return toast('Chiudi la vista cliente prima di generare la tua scheda');
   const eqOK = e => st.eq[e.e] && e.l <= st.maxLv && ailAll(e);
   const isCompound = e => e.m.length >= 2 && !['raise','curl','legext','legcurl','calf','crunch'].includes(e.p);
+  const isPush = e => ['Petto','Spalle'].includes(e.g) || e.m.includes('pe') || e.m.includes('sp');
+  const isPull = e => ['Schiena'].includes(e.g) || e.m.includes('sc') || e.m.includes('bi');
 
   const FB  = ['Gambe:qu','Petto','Schiena','Gambe:fe','Spalle','Core'];
   const U   = ['Petto','Schiena','Spalle','Schiena','Braccia:tr','Braccia:bi'];
@@ -1013,8 +1420,14 @@ function gen(){
   }
 
   const globalUsed = new Set(), G = GL[st.goal];
+  /* Bilanciamento spinta/trazione: conta le scelte fatte nel giorno e, a parità
+     di punteggio, preferisce la catena meno allenata (priorità ai multiarticolari
+     nelle prime posizioni). Il volume settimanale resta entro le finestre VOL_TGT:
+     serie per esercizio ridotte per Core e quando il gruppo accumula volume. */
+  const weekPushPull={push:0,pull:0};
   st.plan = days.map(([n, sl]) => {
     const dayUsed = new Set(), x = [];
+    const dayPushPull={push:0,pull:0};
     sl.forEach((s, slotIdx) => {
       const [g, m] = s.split(':');
       let pool = EX.filter(e => e.g == g && (!m || e.m.includes(m)) && eqOK(e) && !dayUsed.has(e.i));
@@ -1022,14 +1435,22 @@ function gen(){
       if(!pool.length){ skip++; return; }
 
       pool.sort((a, b) => {
-        const scoreA = (globalUsed.has(a.i) ? 0 : 4) + (slotIdx < 3 && isCompound(a) ? 3 : 0) + Math.random() * 2.5;
-        const scoreB = (globalUsed.has(b.i) ? 0 : 4) + (slotIdx < 3 && isCompound(b) ? 3 : 0) + Math.random() * 2.5;
-        return scoreB - scoreA;
+        const score = e =>
+          (globalUsed.has(e.i) ? 0 : 4) +                                 // varietà settimanale
+          (slotIdx < 3 && isCompound(e) ? 3 : 0) +                        // basi in apertura
+          (dayPushPull.push>dayPushPull.pull&&isPull(e)?1.5:0) +          // alterna spinta/trazione
+          (dayPushPull.pull>dayPushPull.push&&isPush(e)?1.5:0) +
+          (weekPushPull.push>weekPushPull.pull+2&&isPull(e)?1:0) +
+          (weekPushPull.pull>weekPushPull.push+2&&isPush(e)?1:0) +
+          Math.random() * 2.5;
+        return score(b) - score(a);
       });
 
       const e = pool[0];
       dayUsed.add(e.i);
       globalUsed.add(e.i);
+      if(isPush(e))weekPushPull.push++;
+      if(isPull(e))weekPushPull.pull++;
       x.push({
         i: e.i,
         s: G[0] - (g == 'Core' ? 1 : 0),
@@ -1045,42 +1466,61 @@ function gen(){
   });
 
   st.day = 0; save(); plan(); $('#scheda').scrollIntoView();
-  toast(skip ? 'Scheda generata! Alcuni slot adattati ai filtri attrezzi.' : 'Scheda bilanciata generata con multiarticolari in apertura!');
+  track('gen','scheda generata: '+GN[st.goal]+' • '+st.nd+' giorni • split '+sp);
+  toast(skip ? 'Scheda generata! Alcuni slot adattati ai filtri attrezzi.' : 'Scheda bilanciata generata: basi in apertura, spinta/trazione bilanciate, volume nelle finestre obiettivo!');
 }
 
 function addEx(i,d){
-  const G=GL[st.goal],e=EX[i];
-  if(!st.plan.length)st.plan=[{n:'Giorno 1',x:[]}];
-  if(d=='new'){st.plan.push({n:'Giorno '+(st.plan.length+1),x:[]});d=st.plan.length-1}
-  d=Math.min(+d,st.plan.length-1);
-  st.day=d;
-  st.plan[d].x.push({i,s:G[0],r:isIso(e)?'30-45 s':G[1],t:G[2],w:'',nt:'',done:false});
-  save();plan();toast(e.n+' aggiunto a '+st.plan[d].n);
+  const G=GL[st.goal],e=EX[i],P=PLAN();
+  if(!P.length)P.push({n:'Giorno 1',x:[]});
+  if(d=='new'){P.push({n:'Giorno '+(P.length+1),x:[]});d=P.length-1}
+  d=Math.min(+d,P.length-1);
+  if(coachView)coachView.day=d;else st.day=d;
+  P[d].x.push({i,s:G[0],r:isIso(e)?'30-45 s':G[1],t:G[2],w:'',nt:'',done:false});
+  if(!coachView)track('addEx',e.n);
+  save();plan();toast(e.n+' aggiunto a '+P[d].n);
 }
 
-/* Modale Dettaglio Esercizio */
+/* Modale Dettaglio Esercizio.
+   v16: card/lista = solo immagine 0 (posizione iniziale); qui si mostra anche
+   l'immagine 1 (contrazione) con etichette esplicative. Contenuti tecnici
+   (esecuzione passo-passo, consigli, errori) SOLO per gli utenti Pro:
+   nel piano Base restano bloccati con invito all'upgrade. */
 function openModal(i){
-  const e=EX[i],P=st.plan,isFav=st.favs.includes(i);
+  const e=EX[i],P=PLAN(),isFav=st.favs.includes(i);
+  track('openEx',e.n);
+  const p1=photo1Of(e);
+  const photoHtml=p1
+    ? `<div class="photo-duo">
+        <figure><img src="${photoOf(e)}" alt="${esc(e.n)} posizione iniziale" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"><figcaption>◐ Posizione iniziale (0)</figcaption></figure>
+        <figure><img src="${p1}" alt="${esc(e.n)} contrazione" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"><figcaption>◑ Contrazione (1)</figcaption></figure>
+      </div>`
+    : `<figure class="photo-single"><img src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"><figcaption>Posizione iniziale (0)</figcaption></figure>`;
+  const proBlock=(lbl,txt)=>isPro()
+    ? `<h4>${lbl}</h4><p>${txt}</p>`
+    : `<div class="pro-lockbox">🔒 <b>${lbl}</b> — contenuto riservato al <b>Sistema METRA PRO</b>: attiva il piano Pro per sbloccare esecuzione dettagliata, consigli tecnici ed errori comuni su tutti gli esercizi.
+        <div style="margin-top:8px"><button class="btn" data-pro-open style="padding:7px 14px;font-size:13px">⭐ Sblocca con PRO</button></div></div>`;
+  const srcTag=e.src==='free-exercise-db'?'<span class="src-tag" title="Free Exercise DB (yuhonas) — The Unlicense">📚 Free Exercise DB</span>':(e.custom?'<span class="src-tag">✨ creato con AI</span>':'');
   $('#dc').innerHTML=`
     <button class="x" data-close aria-label="Chiudi">✕</button>
     <div class="dg">
       <div>
-        <div class="fg ph"><img src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
+        ${photoHtml}
         <a class="btn o vid" href="${FORMA_MEDIA.videoUrl(e.n)}" target="_blank" rel="noopener" title="Cerca il video di esecuzione su YouTube">▶ Guarda il video su YouTube</a>
       </div>
       <div>
-        <div style="display:flex;align-items:center;gap:10px;padding-right:36px">
-          <h2>${e.n}</h2>
+        <div style="display:flex;align-items:center;gap:10px;padding-right:36px;flex-wrap:wrap">
+          <h2>${e.n}</h2>${srcTag}
           <button class="chip${isFav?' fav-on':''}" data-favm="${i}">${isFav?'♥ Salvato':'♡ Preferito'}</button>
         </div>
-        <p class="mu" style="margin:6px 0 12px">${LV[e.l]} • ${EQ[e.e]} • Gruppo: <b>${e.g}</b></p>
+        <p class="mu" style="margin:6px 0 12px">${LV[e.l]} • ${EQ[e.e]} • Gruppo: <b>${e.g}</b>${e.cat?` • <b>${esc(e.cat)}</b>`:''}</p>
         <div>${e.m.map((m,k)=>`<span class="tg${k?'':' p'}">${MN[m]}</span>`).join('')}</div>
-        <h4>Come si esegue</h4><p>${e.d}</p>
-        <h4>Consiglio del coach</h4><p>${e.t}</p>
-        <h4>Errore comune da evitare</h4><p>${e.r}</p>
+        ${e.d?proBlock('Come si esegue',e.d):''}
+        ${e.t?proBlock('Consiglio del coach',e.t):''}
+        ${e.r?proBlock('Errore comune da evitare',e.r):''}
         <div class="adr">
           <select id="ds" aria-label="Seleziona giorno">
-            ${P.map((p,k)=>`<option value="${k}"${k==st.day?' selected':''}>${p.n}</option>`).join('')}
+            ${P.map((p,k)=>`<option value="${k}"${k==DAY()?' selected':''}>${p.n}</option>`).join('')}
             <option value="new">${P.length?'+ Crea nuovo giorno':'Giorno 1'}</option>
           </select>
           <button class="btn" data-addd="${i}">+ Inserisci in scheda</button>
@@ -1263,24 +1703,8 @@ $('#rm-r').addEventListener('input',()=>{
 });
 calc1RM();
 
-/* Timer Recupero con Audio Synthesized & Vibrazione */
+/* Timer Recupero: beep finale + countdown sonoro sulle ultime 3 secondi */
 let timerInt=null,timerSec=0;
-function playBeep(){
-  try{
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [880, 1174].forEach((freq, idx) => {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = 'sine'; osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.25);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + idx * 0.18);
-      osc.stop(ctx.currentTime + idx * 0.18 + 0.26);
-    });
-    if(navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  }catch(e){}
-}
-
 function startTimer(sec){
   timerSec=Math.max(5,+sec||60);
   clearInterval(timerInt);
@@ -1294,7 +1718,10 @@ function startTimer(sec){
       playBeep();
       toast('⏱ Recupero terminato! Pronto per la prossima serie.');
       setTimeout(()=>$('#timer-box').classList.remove('on'),3500);
-    }else renderTimer();
+    }else{
+      if(timerSec<=3)FX.count(); // countdown sonoro 3-2-1
+      renderTimer();
+    }
   },1000);
 }
 function renderTimer(){
@@ -1358,10 +1785,15 @@ function ailAll(e){
   for(const k in st.ail){ if(st.ail[k]&&AIL[k]&&AIL[k].re.test(e.n))return false; }
   return true;
 }
-/* Foto: esercizi custom (>=400) usano la foto web, gli altri ex/eNNN.jpg */
+/* Foto: esercizi Free Exercise DB e custom usano la loro foto (0 = posizione
+   iniziale), gli altri ex/eNNN.jpg */
 function photoOf(e){
-  if(e && e.i>=400 && e.photo)return e.photo;
+  if(e && e.photo)return e.photo;
   return FORMA_MEDIA.photo(e);
+}
+/* Seconda foto (1 = contrazione): solo esercizi con doppia immagine (Free Exercise DB) */
+function photo1Of(e){
+  return (e && e.photo1)?e.photo1:'';
 }
 /* Registro massimali: keyed per indice esercizio, persiste anche fuori dalla scheda */
 function rmRec(i){ return (st.rmRecords||{})[i]||null; }
@@ -1481,6 +1913,7 @@ function extractJSON(txt){
 }
 /* Scheda ALTERNATIVA generata con Gemini tra gli esercizi della libreria (fallback: locale) */
 async function genAlternativeAI(){
+  if(coachView)return toast('Chiudi la vista cliente prima');
   const userApiKey=isPro()?sanitizeApiKey(st.geminiKey):'';
   if(!isPro()){
     openProModal('Il Generatore Alternativo AI fa parte del Sistema METRA PRO.');
@@ -1627,26 +2060,52 @@ document.addEventListener('click',ev=>{
     const fb=document.querySelector('[data-finishday]');
     if(fb)fb.click();
   }
-  else if(x=g('[data-quiz-check]')){
-    const id=x.dataset.quizCheck;
+  else if(x=g('[data-exam-start]')){
+    const id=x.dataset.examStart;
     const m=((window.FORMA_CORSO||{}).moduli||[]).find(mm=>mm.id===id); if(!m)return;
+    const lockTxt=courseLockInfo(id);
+    if(lockTxt)return toast('⛔ Test bloccato: attendi il cooldown di 2 ore.');
+    const qs=buildExam(m);
+    window._exams[id]=qs;
+    const area=$('#qarea-'+id); if(!area)return;
+    area.innerHTML=qs.map((q,qi)=>`<div class="q"><p><b>${qi+1}.</b> ${esc(q.q)}</p>${q.opts.map((o,oi)=>`<label class="q-opt"><input type="radio" name="qz-${id}-${qi}" value="${oi}"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')+
+      `<div class="q-res mu"></div><button class="btn" data-exam-check="${id}">Verifica e registra l'esito</button>`;
+    track('testCorso','sessione di test avviata: '+m.t);
+  }
+  else if(x=g('[data-exam-check]')){
+    const id=x.dataset.examCheck;
+    const m=((window.FORMA_CORSO||{}).moduli||[]).find(mm=>mm.id===id); if(!m)return;
+    const qs=window._exams[id]; if(!qs)return toast('Avvia prima la sessione di test');
     const box=x.closest('[data-quiz]');
     let ok=0;
-    m.quiz.forEach((q,qi)=>{
+    qs.forEach((q,qi)=>{
       const sel=box.querySelector('input[name="qz-'+id+'-'+qi+'"]:checked');
       if(sel&&+sel.value===q.ok)ok++;
     });
     const res=box.querySelector('.q-res');
-    const need=Math.ceil(m.quiz.length*0.7);
+    const need=Math.ceil(qs.length*0.7);
+    st.corso=st.corso||{};
+    const s=st.corso[id]=st.corso[id]||{attempts:0};
     if(ok>=need){
-      st.corso=st.corso||{};
-      st.corso[id]={done:true,score:ok,date:todayStr()};
-      res.innerHTML='✅ <b>'+ok+'/'+m.quiz.length+'</b> — modulo completato!';
+      s.done=true;s.score=ok;s.date=todayStr();s.attempts=0;s.lockUntil=0;
+      res.innerHTML='✅ <b>'+ok+'/'+qs.length+'</b> — test di sbarramento superato! Modulo successivo sbloccato.';
+      track('testCorso','superato: '+m.t+' ('+ok+'/'+qs.length+')');
       save();renderCourse();
       toast('📚 Modulo completato: '+m.t);
     }else{
-      res.innerHTML='❌ '+ok+'/'+m.quiz.length+' — ripassa il modulo e riprova (servono '+need+' risposte giuste).';
-      toast('Quiz non superato: serve almeno '+need+'/'+m.quiz.length);
+      s.attempts=(s.attempts||0)+1;
+      s.done=false;
+      track('testCorso','fallito ('+s.attempts+'/2): '+m.t);
+      if(s.attempts>=2){
+        s.attempts=0;
+        s.lockUntil=Date.now()+2*60*60*1000; // cooldown di 2 ore
+        res.innerHTML='⛔ <b>'+ok+'/'+qs.length+'</b> — secondo fallimento: devi <b>rivedere il modulo dall\'inizio</b> e potrai riprovare solo dopo <b>2 ore</b> (dalle '+new Date(s.lockUntil).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+').';
+        toast('⛔ Test bloccato per 2 ore: rivedi il modulo dall\'inizio.');
+      }else{
+        res.innerHTML='❌ <b>'+ok+'/'+qs.length+'</b> — non sufficiente (servono '+need+'). Rimane <b>1 tentativo</b> in questo ciclo: riprova con una NUOVA sessione variabile.';
+        toast('❌ Test non superato ('+ok+'/'+qs.length+'): un tentativo rimasto.');
+      }
+      save();renderCourse();
     }
   }
 
@@ -1665,7 +2124,7 @@ document.addEventListener('click',ev=>{
   else if(g('#reset-filters')){st.q='';st.g='Tutti';st.e='Tutti';st.lv=0;st.onlyFav=false;st.onlyCF=false;st.ail={gk:0,sc:0,sp:0,po:0};st.limit=24;$('#q').value='';cfg();lib()}
   else if(g('#load-more')){st.limit+=36;lib()}
   else if(g('#gen'))gen();
-  else if(g('#gen-empty')){st.plan=[{n:'Giorno 1',x:[]}];st.day=0;save();plan();$('#scheda').scrollIntoView();toast('Scheda vuota creata')}
+  else if(g('#gen-empty')){if(coachView)return toast('Chiudi la vista cliente prima');st.plan=[{n:'Giorno 1',x:[]}];st.day=0;save();plan();$('#scheda').scrollIntoView();toast('Scheda vuota creata')}
   else if(x=g('[data-fav]')){
     ev.stopPropagation();
     const id=+x.dataset.fav,idx=st.favs.indexOf(id);
@@ -1680,19 +2139,21 @@ document.addEventListener('click',ev=>{
   else if(x=g('[data-add]')){ev.stopPropagation();addEx(+x.dataset.add,st.day)}
   else if(x=g('[data-addd]')){addEx(+x.dataset.addd,$('#ds').value);$('#dlg').close()}
   else if(x=g('[data-close]')||ev.target.id=='dlg'){$('#dlg').close()}
-  else if(x=g('[data-day]')){st.day=+x.dataset.day;plan()}
-  else if(g('[data-newday]')){st.plan.push({n:'Giorno '+(st.plan.length+1),x:[]});st.day=st.plan.length-1;save();plan()}
+  else if(x=g('[data-day]')){if(coachView)coachView.day=+x.dataset.day;else st.day=+x.dataset.day;plan()}
+  else if(g('[data-newday]')){const P=PLAN();P.push({n:'Giorno '+(P.length+1),x:[]});if(coachView)coachView.day=P.length-1;else st.day=P.length-1;save();plan()}
   else if(g('[data-dupday]')){
-    const cur=st.plan[st.day];
-    st.plan.push({n:cur.n+' (Copia)',x:JSON.parse(JSON.stringify(cur.x))});
-    st.day=st.plan.length-1;save();plan();toast('Giorno duplicato');
+    const P=PLAN(),cur=P[DAY()];
+    P.push({n:cur.n+' (Copia)',x:JSON.parse(JSON.stringify(cur.x))});
+    if(coachView)coachView.day=P.length-1;else st.day=P.length-1;save();plan();toast('Giorno duplicato');
   }
-  else if(g('[data-cleardone]')){st.plan[st.day].x.forEach(r=>r.done=false);save();plan();toast('Spunte azzerate')}
+  else if(g('[data-cleardone]')){PLAN()[DAY()].x.forEach(r=>r.done=false);save();plan();toast('Spunte azzerate')}
   else if(g('[data-delday]')){
-    if(st.plan.length<=1)return;
-    st.plan.splice(st.day,1);st.day=Math.max(0,st.day-1);save();plan();toast('Giorno eliminato');
+    const P=PLAN();
+    if(P.length<=1)return;
+    P.splice(DAY(),1);if(coachView)coachView.day=Math.max(0,coachView.day-1);else st.day=Math.max(0,st.day-1);save();plan();toast('Giorno eliminato');
   }
-  else if(g('[data-finishday]')){
+  else if(g('[data-finishday]')||g('[data-coach-save]')){
+    if(coachView){ saveClientScheda(false); return; }
     if(!isPro()){ openProModal('Salvare lo storico allenamenti fa parte del Sistema METRA PRO.'); return; }
     const cur=st.plan[st.day];
     if(!cur || !cur.x.length) return toast('Aggiungi almeno un esercizio prima di salvare!');
@@ -1720,12 +2181,13 @@ document.addEventListener('click',ev=>{
     st.history.unshift({day:cur.n, date:dateStr, sets, vol, ts:Date.now()});
     if(st.history.length>50) st.history.pop();
     cur.x.forEach(r=>r.done=false);
+    track('completamento',cur.n+' • '+sets+' serie • '+vol+' kg');
     save(); plan(); toast('🏆 Allenamento salvato!' + (newPR?` ${newPR} nuovo/i record massimali registrati 🎉`:' Ottimo lavoro.'));
   }
   else if(x=g('[data-timer]')){startTimer(+x.dataset.timer)}
   else if(x=g('[data-act]')){
-    const a=st.plan[st.day].x,k=+x.dataset.r,m=x.dataset.act;
-    if(m=='del')a.splice(k,1);
+    const a=PLAN()[DAY()].x,k=+x.dataset.r,m=x.dataset.act;
+    if(m=='del'){if(!coachView)track('schedaMod','rimosso '+((EX[a[k]]||{}).n||''));a.splice(k,1);}
     else if(m=='chk')a[k].done=!a[k].done;
     else if(m=='ss')a[k].ss=!a[k].ss;
     else if(m=='setsplus'||m=='setsminus'){
@@ -1739,7 +2201,7 @@ document.addEventListener('click',ev=>{
   }
   else if(x=g('[data-ail]')){const k=x.dataset.ail;st.ail=st.ail||{};st.ail[k]=st.ail[k]?0:1;st.limit=24;save();cfg();lib()}
   else if(x=g('[data-irmsave]')){
-    const k=+x.dataset.irmsave, li=x.closest('li.it'), r=st.plan[st.day].x[k];
+    const k=+x.dataset.irmsave, li=x.closest('li.it'), r=PLAN()[DAY()].x[k];
     const w=+li.querySelector('[data-irm-w]').value||0, rp=+li.querySelector('[data-irm-r]').value||0;
     if(w<=0||rp<=0)return toast('Inserisci carico (kg) e ripetizioni del massimale');
     if(recordRM(r.i,w,rp))toast('🏋️ 1RM salvato per "'+EX[r.i].n+'": '+st.rmRecords[r.i].rm+' kg');
@@ -1757,7 +2219,7 @@ document.addEventListener('click',ev=>{
     const i=+x.dataset.rmDel;delete st.rmRecords[i];save();if(typeof calc1RM==='function')calc1RM();plan();toast('Record rimosso dal registro');
   }
   else if(x=g('[data-applysets]')){
-    const k=+x.dataset.applysets,r=st.plan[st.day].x[k],sug=suggestSets(r,k);
+    const k=+x.dataset.applysets,r=PLAN()[DAY()].x[k],sug=suggestSets(r,k);
     if(!sug)return toast('Nessun massimale disponibile: registrane uno prima');
     r.sets=r.sets||[];
     sug.forEach((s,j)=>{r.sets[j]=r.sets[j]||{};r.sets[j].w=s.kg;r.sets[j].reps=s.reps});
@@ -1773,7 +2235,7 @@ document.addEventListener('click',ev=>{
   else if(g('[data-print]'))window.print();
   else if(g('[data-export]'))exportJSON();
   else if(g('[data-import]'))$('#imp-file').click();
-  else if(g('[data-reset]')){st.plan=[];st.day=0;save();plan();toast('Scheda svuotata')}
+  else if(g('[data-reset]')){if(coachView)return toast('Chiudi la vista cliente prima');st.plan=[];st.day=0;save();plan();toast('Scheda svuotata')}
   else if(x=g('[data-open]')){openModal(+x.dataset.open)}
   else if(x=g('.card')){openModal(+x.dataset.i)}
 });
@@ -1781,7 +2243,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('change',ev=>{
   let x;
   if(x=ev.target.closest('[data-fsw]')||ev.target.closest('[data-fsr]')){
-    const r=st.plan[st.day].x[+x.dataset.r];
+    const r=PLAN()[DAY()].x[+x.dataset.r];
     r.sets=r.sets||[];
     const j=+x.dataset.sj;
     r.sets[j]=r.sets[j]||{};
@@ -1789,13 +2251,14 @@ document.addEventListener('change',ev=>{
     save();
   }
   else if(x=ev.target.closest('[data-f]')){
-    const r=st.plan[st.day].x[+x.dataset.r],f=x.dataset.f;
+    const r=PLAN()[DAY()].x[+x.dataset.r],f=x.dataset.f;
     r[f]=(f=='r'||f=='nt')?x.value:(f=='w'?x.value:Math.max(0,+x.value||0));
     if(f=='s'){r.sets=(r.sets||[]).slice(0,+r[f]);while(r.sets.length<+r[f])r.sets.push({})}
+    if(!coachView&&f=='nt')track('schedaMod','note su '+((EX[r.i]||{}).n||''));
     save();plan();
   }else if(x=ev.target.closest('[data-rename]')){
     const idx=+x.dataset.rename;
-    if(x.value.trim())st.plan[idx].n=x.value.trim();
+    if(x.value.trim())PLAN()[idx].n=x.value.trim();
     save();plan();
   }
 });
@@ -1838,6 +2301,8 @@ cfg();lib();plan();
 updateAuthUI();
 renderCourse();
 renderDash();
+renderChatSessions();
+renderRolePanels();
 /* PWA: service worker (solo https) per l'installazione e l'uso offline */
 if('serviceWorker' in navigator && /^https/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -1960,13 +2425,14 @@ async function testGeminiApiKey(apiKey){
 })();
 
 function getAiWelcomeHtml(){
+  const disclaimer=`\n\n<span class="mu" style="font-size:11.5px;display:block;margin-top:6px">⚠️ Chat monitorata: messaggi salvati con data/ora, azzerata al logout, storico laterale eliminato automaticamente dopo 30 giorni. Le modifiche proposte vengono applicate solo dopo la tua conferma.</span>`;
   if(!isPro()){
-    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate della scheda, progressioni su misura e consigli nutrizionali. Attiva PRO dal pulsante ⭐ in alto.</div>`;
+    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate, azioni dirette su scheda e profilo, progressioni su misura. Attiva PRO dal pulsante ⭐ in alto.${disclaimer}</div>`;
   }
   if(!st.geminiKey || !st.geminiKey.trim()){
-    return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate, clicca su "Registra API Gemini" qui in alto e registra la tua API Gemini personale.</div>`;
+    return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate e azioni dirette sulla scheda, clicca su "Registra API Gemini" qui in alto.${disclaimer}</div>`;
   }
-  return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! La tua API Gemini personale è attiva. Chiedimi pure analisi approfondite della scheda, progressioni su misura, varianti tecniche o consigli nutrizionali.</div>`;
+  return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! La tua API Gemini personale è attiva. Posso analizzare la scheda e <b>proporre modifiche applicabili con un clic</b> (es. "crea un giorno di allenamento per chiudere il primo muscle up").${disclaimer}</div>`;
 }
 
 function renderChatHistory(){
@@ -1977,7 +2443,7 @@ function renderChatHistory(){
     box.innerHTML = welcome;
     return;
   }
-  box.innerHTML = welcome + st.chatHistory.map(m => `<div class="msg ${m.who}">${esc(m.text)}</div>`).join('');
+  box.innerHTML = welcome + st.chatHistory.map(m => `<div class="msg ${m.who}">${esc(m.text)}${m.ts?`<span class="msg-time">🕐 ${new Date(m.ts).toLocaleString('it-IT')}</span>`:''}</div>`).join('');
   box.scrollTop = box.scrollHeight;
 }
 
@@ -1985,14 +2451,81 @@ function addChatMsg(text, who, persist = true){
   const box = $('#ai-msgs');
   const div = document.createElement('div');
   div.className = 'msg ' + who;
+  const ts=Date.now();
   div.textContent = text;
+  const timeEl=document.createElement('span');
+  timeEl.className='msg-time';
+  timeEl.textContent='🕐 '+new Date(ts).toLocaleString('it-IT');
+  div.appendChild(timeEl);
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
   if(persist){
-    st.chatHistory.push({who, text, ts: Date.now()});
+    st.chatHistory.push({who, text, ts});
     save();
   }
   return div;
+}
+
+/* Proposta di azione dell'AI sulla scheda/profilo: applicata SOLO dopo conferma */
+function renderAiProposal(azioni){
+  const box=$('#ai-msgs'); if(!box)return;
+  window._aiProposals=window._aiProposals||[];
+  const idx=window._aiProposals.length;
+  window._aiProposals.push(azioni);
+  const lbl={aggiungi_giorno:'➕ Creare un nuovo giorno di allenamento',aggiungi_esercizi:'➕ Aggiungere esercizi a un giorno',modifica_profilo:'⚙️ Modificare il tuo profilo/obiettivo'}[azioni[0]&&azioni[0].tipo]||'⚙️ Modifica strutturata';
+  const div=document.createElement('div');
+  div.className='ai-proposal msg';
+  div.innerHTML=`<b>🤖 Proposta AI — ${lbl}</b>
+    <ul>${azioni.map(a=>`<li>${describeAiAction(a)}</li>`).join('')}</ul>
+    <div class="mn" style="grid-template-columns:1fr 1fr">
+      <button class="btn" style="padding:8px 12px;font-size:13px;justify-content:center" data-aiapply="${idx}">✅ Applica ora</button>
+      <button class="chip" style="justify-content:center" data-aiignore="${idx}">✕ Ignora</button>
+    </div>`;
+  box.appendChild(div);
+  box.scrollTop=box.scrollHeight;
+}
+function describeAiAction(a){
+  if(a.tipo==='aggiungi_giorno')return `Giorno "<b>${esc(a.nome||'Nuovo giorno')}</b>" con ${(a.esercizi||[]).length} esercizi`;
+  if(a.tipo==='aggiungi_esercizi')return `Aggiungere ${(a.esercizi||[]).length} esercizi al giorno #${+a.giorno+1||1}`;
+  if(a.tipo==='modifica_profilo')return `Obiettivo: ${GN[a.obiettivo]?GN[a.obiettivo]:(a.obiettivo||'—')}${a.giorni?` • ${a.giorni} giorni/sett`:''}${a.livello?` • livello ${a.livello}`:''}${a.note?` — ${esc(a.note)}`:''}`;
+  return esc(a.tipo||'azione');
+}
+function applyAiAction(idx){
+  const azioni=(window._aiProposals||[])[idx]; if(!azioni)return;
+  const recap=azioni.map(describeAiAction).join('; ');
+  if(!confirm('Applicare le modifiche proposte dall\'AI alla tua scheda/profilo?\n\n'+recap.replace(/<[^>]+>/g,'')))return;
+  let applied=0, skipped=[];
+  azioni.forEach(a=>{
+    if(a.tipo==='aggiungi_giorno'){
+      const gg=(a.esercizi||[]).map(x=>resolveAiExercise(x)).filter(Boolean);
+      if(!gg.length){skipped.push('nessun esercizio riconosciuto per il giorno');return;}
+      st.plan.push({n:String(a.nome||'Giorno AI').slice(0,40),x:gg.map(x=>({i:x.i,s:Math.min(12,Math.max(1,+x.serie||3)),r:String(x.reps||GOAL_REPS[st.goal].lo+'-'+GOAL_REPS[st.goal].hi),t:Math.min(300,Math.max(15,+x.recupero||GL[st.goal][2])),w:'',nt:x.note?String(x.note).slice(0,60):'',done:false,ss:false}))});
+      st.day=st.plan.length-1; applied++;
+    }else if(a.tipo==='aggiungi_esercizi'){
+      const gi=Math.min(st.plan.length-1,Math.max(0,(+a.giorno||1)-1));
+      if(!st.plan.length){skipped.push('scheda vuota: crea prima un giorno');return;}
+      const gg=(a.esercizi||[]).map(x=>resolveAiExercise(x)).filter(Boolean);
+      gg.forEach(x=>st.plan[gi].x.push({i:x.i,s:Math.min(12,Math.max(1,+x.serie||3)),r:String(x.reps||GOAL_REPS[st.goal].lo+'-'+GOAL_REPS[st.goal].hi),t:Math.min(300,Math.max(15,+x.recupero||GL[st.goal][2])),w:'',nt:x.note?String(x.note).slice(0,60):'',done:false,ss:false}));
+      if(gg.length)applied++;else skipped.push('nessun esercizio riconosciuto');
+    }else if(a.tipo==='modifica_profilo'){
+      if(a.obiettivo&&GN[a.obiettivo])st.goal=a.obiettivo;
+      if(a.giorni&&+a.giorni>=2&&+a.giorni<=6)st.nd=Math.min(6,Math.max(2,+a.giorni));
+      if(a.livello&&+a.livello>=1&&+a.livello<=3)st.maxLv=Math.min(3,Math.max(1,+a.livello));
+      applied++;
+    }
+  });
+  save();cfg();plan();
+  toast(applied?('✅ Modifiche AI applicate ('+applied+')'+(skipped.length?' • '+skipped.length+' ignorate':'')):'⚠️ Nessuna modifica applicata: esercizi non riconosciuti');
+}
+function resolveAiExercise(x){
+  if(!x)return null;
+  const name=String(x.esercizio||x.nome||'').trim();
+  if(!name)return null;
+  let e=findBestExercise(name);
+  if(!e){const nq=normExName(name);e=EX.find(en=>normExName(en.n)===nq);}
+  if(!e){e=EX.find(en=>en.n.toLowerCase().includes(name.toLowerCase().split(' ')[0]));}
+  if(!e)return null;
+  return {i:e.i,serie:x.serie,reps:x.reps,recupero:x.recupero,note:x.note||x.progressione};
 }
 
 function findBestExercise(query){
@@ -2125,7 +2658,11 @@ async function handleAiSubmit(txt){
     ? st.weights.slice(-3).map(w => `${w.date}: ${w.w}kg`).join(', ')
     : 'Nessuna pesata registrata';
   const sysContext = `Sei FORMA AI Coach Avanzato, un esperto personal trainer, preparatore atletico e specialista di calisthenics. Rispondi in italiano in modo approfondito, chiaro, pratico e personalizzato.
-Profilo Utente (${currentUser}): Obiettivo=${GN[st.goal]}, Livello=${LV[st.maxLv]}, Target Calorico=${$('#cal-target').textContent}, Macro=${$('#macro-leg').innerText.replace(/\n/g, ' ')}, Acqua=${$('#wat-tot').textContent}, Ultime pesate=[${weightsSummary}], Giorni scheda=${st.plan.length}, Scheda attuale=[${planSummary}].`;
+Profilo Utente (${currentUser}): Obiettivo=${GN[st.goal]}, Livello=${LV[st.maxLv]}, Target Calorico=${$('#cal-target').textContent}, Macro=${$('#macro-leg').innerText.replace(/\n/g, ' ')}, Acqua=${$('#wat-tot').textContent}, Ultime pesate=[${weightsSummary}], Giorni scheda=${st.plan.length}, Scheda attuale=[${planSummary}].
+IMPORTANTE — azioni strutturate: se la richiesta dell'utente implica una MODIFICA CONCRETA alla scheda o al profilo (es. "crea un giorno di allenamento con progressione per chiudere il primo muscle up", "aggiungi 2 esercizi per le spalle al giorno 1", "portami su 4 giorni a settimana"), rispondi normalmente E alla fine aggiungi una riga esattamente:
+###AZIONI### [{"tipo":"aggiungi_giorno","nome":"nome giorno","esercizi":[{"esercizio":"nome esercizio della libreria","serie":3,"reps":"6-8","recupero":120,"progressione":"nota"}]}]
+Tipi supportati: aggiungi_giorno (nome, esercizi[]), aggiungi_esercizi (giorno: numero 1-based, esercizi[]), modifica_profilo (obiettivo: massa|forza|definizione|salute|resistenza|crossfit, giorni: 2-6, livello: 1-3, note).
+Usa SOLO esercizi plausibili della libreria (nomi reali di esercizi, es. "Muscle-up alla sbarra", "Trazioni negative", "Push-up"). Il JSON sarà proposto all'utente con conferma esplicita prima di qualsiasi modifica.`;
   const fullPrompt = sysContext + '\n\nDomanda utente: ' + txt;
 
   try{
@@ -2163,9 +2700,29 @@ Profilo Utente (${currentUser}): Obiettivo=${GN[st.goal]}, Livello=${LV[st.maxLv
       }
     }
     if(!reply) throw lastErr || new Error('Nessun modello disponibile.');
-    thinkingMsg.textContent = reply;
-    st.chatHistory.push({who:'bot', text:reply, ts:Date.now()});
-    save();
+    /* Azioni strutturate: se Gemini ha incluso ###AZIONI###, separa la risposta
+       testuale dalla proposta e mostra i pulsanti Applica/Ignora (Sezione 6). */
+    let actions=null;
+    const mk=reply.indexOf('###AZIONI###');
+    if(mk>-1){
+      const head=reply.slice(0,mk).trim();
+      const tail=reply.slice(mk+11).trim();
+      const a=tail.indexOf('['),b=tail.lastIndexOf(']');
+      if(a>-1&&b>a){try{actions=JSON.parse(tail.slice(a,b+1));}catch(e){}}
+      thinkingMsg.textContent=head||reply;
+      st.chatHistory.push({who:'bot',text:(head||reply).slice(0,1200),ts:Date.now()});
+      save();
+      if(Array.isArray(actions)&&actions.length){
+        renderAiProposal(actions);
+        st.chatHistory.push({who:'bot',text:'🤖 Ti ho preparato '+actions.length+' modifica/proposta: premi "Applica ora" per confermarla.',ts:Date.now()});
+        save();
+        renderChatHistory();
+      }
+    }else{
+      thinkingMsg.textContent = reply;
+      st.chatHistory.push({who:'bot', text:reply, ts:Date.now()});
+      save();
+    }
   }catch(err){
     const isFileProto = location.protocol === 'file:';
     const extraHint = isFileProto
@@ -2474,6 +3031,12 @@ function currentPayload(){
     ail:st.ail||{gk:0,sc:0,sp:0,po:0}, rmRecords:st.rmRecords||{}, customEx:st.customEx||[],
     pro:st.pro||{active:false,code:'',date:''}, corso:st.corso||{}, wGoal:st.wGoal||3,
     schede:Array.isArray(st.schede)?st.schede:[], schedaCur:st.schedaCur||'',
+    role:st.role||'individuale', onboarded:!!st.onboarded,
+    consenso:st.consenso||{accessi:false,azioni:false,chat:false},
+    telemetry:(st.telemetry||[]).slice(-TELEMETRY_MAX), chatSessions:(st.chatSessions||[]).slice(0,10),
+    linkCode:st.linkCode||'', clients:Array.isArray(st.clients)?st.clients:[],
+    proRequests:Array.isArray(st.proRequests)?st.proRequests:[], proAudit:Array.isArray(st.proAudit)?st.proAudit:[],
+    audioFx:st.audioFx!==false,
     bodyProfile:st.bodyProfile||defaultState().bodyProfile
   };
 }
@@ -2524,7 +3087,31 @@ async function finishCloudLogin(fbUser, ident){
   if(!hadCloud) await window.FormaCloud.saveUser(uid, { username, email: cloudEmail, created: cloudCreated, data });
   purgeLegacyLocalKeys(); // da qui in poi: nessun dato dell'app nel browser
   activateProfile(username);
+  /* v16: al nuovo accesso la chat AI riparte DA ZERO (la conversazione chiusa
+     al logout è nello storico a 30 giorni); telemetria di accesso; codice e
+     collegamenti coach/atleta; consensi dalla richiesta confermata. */
+  st.chatHistory=[];
+  sessStart=Date.now();
+  loadUserState(); // allinea consensi/link scaricati dal cloud
+  renderRolePanels();
+  track('accesso','login '+(hadCloud?'cloud':'nuovo account'));
+  if(st.role==='allenato')ensureLinkCode().then(()=>renderLinkBox());
+  startLinkWatch();
   toast(hadCloud ? `🔓 Bentornato ${username}! Dati sincronizzati dal cloud.` : `✨ Account "${username}" pronto e sincronizzato sul cloud!`);
+}
+
+/* Collegamenti coach ↔ atleta: ascolta le richieste e i collegamenti attivi
+   (richiesta Push dal coach, conferma esplicita dell'allenato con consensi). */
+function startLinkWatch(){
+  if(!(window.FormaCloud&&window.FormaCloud.available())||!currentUid)return;
+  stopLinkWatch();
+  linkUnsub=window.FormaCloud.watchLinks(currentUid,links=>{
+    st.clients=links;
+    save();
+    renderRolePanels();
+    const newReq=links.find(l=>l.status==='pending'&&l.athlete===currentUid&&l.requestedBy==='coach'&&!l._notified);
+    if(newReq){newReq._notified=true;toast('🔔 Nuova richiesta di collegamento dall\'allenatore '+ (newReq.coachName||'')+' — conferma in Area Personale');}
+  });
 }
 
 /* Messaggio d'aiuto quando firebase-config.js non è stato caricato:
@@ -2572,6 +3159,12 @@ $('#auth-form').addEventListener('submit', async ev => {
       try{
         const cred = await window.FormaCloud.authRegister(ident, pass);
         await finishCloudLogin({ uid: cred.uid, email: isEmail ? ident : '' }, ident);
+        /* Ruolo scelto durante la registrazione + onboarding ruoli/piani */
+        st.role=authRoleSel||'individuale';
+        st.onboarded=false;
+        save();
+        updateAuthUI();
+        openOnboarding(true);
       }catch(e){
         const code = String((e && e.code) || '');
         if(/email-already-in-use/i.test(code)){ showErr('Questa email/username è già registrata: passa alla scheda "Accedi".'); return; }
@@ -2611,11 +3204,9 @@ $('#auth-form').addEventListener('submit', async ev => {
 
 document.addEventListener('click', ev => {
   if(ev.target.closest('#logout-btn')){
-    if(window.FormaCloud?.authLogout) window.FormaCloud.authLogout();
-    currentUid = null; currentUser = null; cloudData = null; cloudEmail = ''; cloudCreated = '';
-    loadUserState();
-    applyProfileInputs(); cfg(); lib(); plan(); renderChatHistory(); renderWeights(); initDietUI(); updateAuthUI(); updateAiModeUI();
-    toast('🚪 Disconnesso. Spazio personale protetto.');
+    ev.preventDefault();
+    $$('.navg[open]').forEach(d=>d.open=false);
+    doLogout(); // archivia la chat (storico 30 gg), azzera la conversazione, flush telemetria
   }
 });
 
@@ -3219,6 +3810,385 @@ applyProfileInputs();
 initDietUI();
 
 
+/* ============================================================================
+   v16 — PANNELLI RUOLI: COACH (selettore clienti + schede + log),
+   ALLENATO (codice + richieste push + consensi GDPR), CALENDARIO,
+   CHAT PT↔ALLENATO, TELEMETRIA VERSO IL COACH.
+   ============================================================================
+   Direttive privacy (GDPR): la telemetria verso il coach viene sincronizzata
+   SOLO per le categorie con consenso esplicito dell'allenato al momento del
+   collegamento (accessi/durate, azioni sul sito, chat). Nessun consenso = no sync.
+   ============================================================================ */
+const ptChatUnsub=()=>{if(chatUnsub){chatUnsub();chatUnsub=null;return true;}return false;};
+const stopLinkWatch=()=>{if(linkUnsub){linkUnsub();linkUnsub=null;return true;}return false;};
+
+function renderRolePanels(){
+  renderRoleBanner();
+  renderLinkBox();
+  renderCoachPanel();
+  renderCalendar();
+  renderChatSessions();
+}
+function renderRoleBanner(){
+  const el=$('#role-banner'); if(!el)return;
+  if(!currentUser){el.innerHTML='';return;}
+  if(!st.onboarded){
+    el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa la configurazione:</b> scegli il tuo ruolo (Allenatore / Allenato / Sportivo individuale) e il piano preferito.</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Scegli ora</button></div>`;
+  }else el.innerHTML='';
+}
+
+/* ---- ALLENATO: codice identificativo, richieste push, consensi ---- */
+function genLinkCode(){
+  const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c='FM-';for(let i=0;i<6;i++)c+=CH[Math.floor(Math.random()*CH.length)];
+  return c;
+}
+async function ensureLinkCode(){
+  if(!st.linkCode){
+    st.linkCode=genLinkCode();
+    save();
+  }
+  if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){
+    try{await window.FormaCloud.ensureLinkCode(st.linkCode,currentUid,currentUser);}catch(e){}
+  }
+  return st.linkCode;
+}
+function renderLinkBox(){
+  const box=$('#link-box'),body=$('#link-body');
+  if(!box||!body)return;
+  const show=(st.role==='allenato'&&currentUser);
+  box.style.display=show?'grid':'none';
+  if(!show)return;
+  const code=st.linkCode||'—';
+  const links=st.clients||[];
+  const pending=links.filter(l=>l.status==='pending'&&l.athlete===currentUid);
+  const active=links.filter(l=>l.status==='active'&&l.athlete===currentUid);
+  body.innerHTML=`
+    <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button></div>
+    ${pending.map(l=>`
+      <div class="link-req">
+        <div>🔔 <b>${esc(l.coachName||'Un coach')}</b> ha chiesto di collegarsi al tuo profilo come allenatore.</div>
+        <div class="consent-list">
+          <b style="font-size:13px">Autorizzazioni (privacy/GDPR — decidi tu, per ogni monitoraggio):</b>
+          <label><input type="checkbox" data-cons="accessi" checked><span>📅 Accessi e durata delle sessioni</span></label>
+          <label><input type="checkbox" data-cons="azioni" checked><span>🛠 Azioni puntuali sul sito (esercizi aperti, schede modificate, test tentati, completamenti)</span></label>
+          <label><input type="checkbox" data-cons="chat" checked><span>💬 Chat coach↔atleta</span></label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" data-link-confirm="${l.id}">✅ Confermo il collegamento</button>
+          <button class="chip" data-link-reject="${l.id}" style="color:var(--hl)">✕ Rifiuta</button>
+        </div>
+      </div>`).join('')}
+    ${active.map(l=>`
+      <div class="link-req" style="border-color:var(--ok)">
+        <div>🤝 Collegamento attivo con <b>${esc(l.coachName||'coach')}</b> (dal ${(l.confirmedAt||'').slice(0,10)||'—'})
+        ${l.consenso?`<div class="mu" style="font-size:12px;margin-top:4px">Consensi attivi: ${Object.keys(l.consenso).filter(k=>l.consenso[k]).map(k=>({accessi:'accessi',azioni:'azioni sul sito',chat:'chat'})[k]).join(', ')||'nessuno'}</div>`:''}
+        ${(l.scheda&&l.scheda.updated&&!l.scheda.applied)?`<div style="margin-top:8px">📥 Il coach ha aggiornato la tua scheda (${new Date(l.scheda.updated).toLocaleString('it-IT')}): <button class="btn" style="padding:7px 14px;font-size:13px" data-link-apply="${l.id}">Applica la scheda del coach</button></div>`:''}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="chip" data-link-revoke="${l.id}" style="color:var(--hl)">✕ Revoca il collegamento</button>
+        </div>
+      </div>`).join('')}
+    ${!pending.length&&!active.length?`<p class="mu" style="font-size:13px">Nessun collegamento attivo: invia il tuo codice <b>${esc(code)}</b> al tuo allenatore. Il coach ti invierà una richiesta Push: deciderai tu le autorizzazioni di monitoraggio.</p>`:''}
+  `;
+}
+
+/* ---- COACH: selettore clienti in alto alla dashboard ---- */
+function renderCoachPanel(){
+  const wrap=$('#coach-wrap'); if(!wrap)return;
+  const show=(st.role==='coach'&&currentUser);
+  wrap.style.display=show?'block':'none';
+  if(!show){wrap.innerHTML='';return;}
+  const links=st.clients||[];
+  const mine=links.filter(l=>l.status==='active'&&l.coach===currentUid);
+  const pending=links.filter(l=>l.status==='pending'&&l.coach===currentUid);
+  const sel=mine.find(l=>l.id===selClient)||mine[0];
+  wrap.innerHTML=`
+    <div class="coach-bar">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div><h3 style="margin:0">🎯 Dashboard Coach</h3><p class="mu" style="margin:2px 0 0;font-size:13px">Selettore clienti, schede, log attività e chat (solo clienti collegati con consenso)</p></div>
+        <button class="btn" id="coach-add-btn" style="padding:8px 16px;font-size:13px">+ Aggiungi cliente</button>
+      </div>
+      <div class="coach-sel" id="coach-sel">
+        ${pending.map(l=>`<span class="client-chip" style="border-style:dashed">⏳ ${esc(l.athleteName||'Atleta')} — richiesta inviata</span>`).join('')}
+        ${mine.map(l=>`<button class="client-chip${sel&&sel.id===l.id?' on':''}" data-coach-sel="${l.id}">${esc(l.athleteName||'Cliente')} <span class="cstat ok">attivo</span></button>`).join('')}
+        ${!mine.length&&!pending.length?'<span class="mu" style="font-size:13px">Nessun cliente collegato: usa "+ Aggiungi cliente" e inserisci il codice identificativo dell\'atleta (lo trova in Area Personale → Collegamento allenatore).</span>':''}
+      </div>
+      ${sel?coachClientHTML(sel):''}
+    </div>`;
+}
+function coachClientHTML(l){
+  const logs=(l.logs||[]).slice().reverse().slice(0,60);
+  const cons=l.consenso||{};
+  return `<div style="background:var(--bg);border:1px solid var(--ln);border-radius:16px;padding:14px;display:grid;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <b>${esc(l.athleteName||'Cliente')}</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" style="padding:7px 14px;font-size:13px" data-coach-open="${l.id}">✏️ Modifica scheda</button>
+        ${cons.chat?`<button class="chip" data-coach-chat="${l.id}">💬 Chat</button>`:''}
+        <button class="chip" data-coach-revoke="${l.id}" style="color:var(--hl)">✕ Revoca</button>
+      </div>
+    </div>
+    <div class="mu" style="font-size:12.5px">Consensi dell'atleta: ${Object.keys(cons).filter(k=>cons[k]).map(k=>({accessi:'📅 accessi/durate',azioni:'🛠 azioni sul sito',chat:'💬 chat'})[k]).join(' • ')||'nessuno'}</div>
+    ${cons.azioni||cons.accessi?`
+    <div>
+      <b style="font-size:13px">📋 Log attività (ultimi eventi${cons.accessi?', accessi':''})</b>
+      <div class="log-list" style="margin-top:8px">
+        ${logs.length?logs.map(e=>`<div class="log-item"><span>${esc({accesso:'🔑',sessione:'⏱',openEx:'📖',schedaMod:'✏️',gen:'⚡',addEx:'➕',testCorso:'📝',completamento:'🏆',logout:'🚪'}[e.tipo]||'•')} ${esc(e.det||e.tipo)}</span><span class="mu">${e.t?new Date(e.t).toLocaleString('it-IT'):'—'}</span></div>`).join(''):'<div class="mu" style="font-size:12px">Nessun evento ricevuto ancora (l\'atleta li sincronizza automaticamente con i consensi attivi).</div>'}
+      </div>
+    </div>`:'<p class="mu" style="font-size:12.5px">🔒 L\'atleta non ha concesso l\'autorizzazione ai log: non ricevi telemetria.</p>'}
+    <div id="coach-chat-slot"></div>
+  </div>`;
+}
+async function coachAddClient(){
+  if(!(window.FormaCloud&&window.FormaCloud.available()))return toast('Serve il cloud attivo per collegare clienti');
+  const code=prompt('Inserisci il CODICE IDENTIFICATIVO dell\'atleta (formato FM-XXXXXX):\nL\'atleta lo trova in Area Personale → "Collegamento allenatore".');
+  if(!code)return;
+  const clean=String(code).trim().toUpperCase();
+  try{
+    const rec=await window.FormaCloud.getLinkCode(clean);
+    if(!rec||!rec.uid)return toast('Codice non trovato: controlla con l\'atleta');
+    if(rec.uid===currentUid)return toast('Non puoi collegarti a te stesso');
+    const id=convId(currentUid,rec.uid);
+    await window.FormaCloud.createLink(id,{coach:currentUid,coachName:currentUser,athlete:rec.uid,athleteName:rec.name||'Atleta',users:[currentUid,rec.uid],status:'pending',requestedBy:'coach',createdAt:new Date().toISOString()});
+    toast('🔔 Richiesta Push inviata a '+(rec.name||'atleta')+': sarà attiva SOLO dopo la sua conferma esplicita.');
+    track('link','richiesta inviata a '+(rec.name||clean));
+  }catch(e){console.warn(e);toast('⚠️ Invio richiesta non riuscito: '+String(e.message||e).slice(0,60));}
+}
+async function coachRevoke(id){
+  if(!confirm('Revocare il collegamento con questo cliente?'))return;
+  try{await window.FormaCloud.deleteLink(id);toast('Collegamento revocato');}catch(e){toast('⚠️ '+String(e.message||e).slice(0,50));}
+}
+/* Coach apre e modifica la scheda del cliente */
+function openClientScheda(id){
+  const l=(st.clients||[]).find(x=>x.id===id); if(!l)return toast('Cliente non trovato');
+  const scheda=(l.scheda&&l.scheda.plan&&l.scheda.plan.length)?{plan:l.scheda.plan,day:l.scheda.day||0}:{plan:[{n:'Giorno 1',x:[]}],day:0};
+  coachView={linkId:id,name:l.athleteName||'Cliente',plan:JSON.parse(JSON.stringify(scheda.plan)),day:scheda.day||0};
+  plan();
+  $('#scheda').scrollIntoView({behavior:'smooth'});
+  toast('✏️ Stai modificando la scheda di '+(l.athleteName||'cliente'));
+}
+let clientSchedaTimer=null;
+function saveClientScheda(silent){
+  if(!coachView)return;
+  const doSave=()=>{
+    if(window.FormaCloud&&window.FormaCloud.available()){
+      window.FormaCloud.saveLinkScheda(coachView.linkId,{plan:coachView.plan,day:coachView.day,updated:new Date().toISOString(),applied:false})
+        .then(()=>{if(!silent)toast('💾 Scheda salvata sul cliente: la vedrà con il pulsante "Applica la scheda del coach"');})
+        .catch(e=>{if(!silent)toast('⚠️ Salvataggio su cloud non riuscito: '+String(e.message||e).slice(0,50));});
+    }else if(!silent)toast('Serve il cloud attivo per salvare la scheda sul cliente');
+    track('schedaMod','scheda cliente aggiornata');
+  };
+  if(silent){ // autosave durante la modifica: al massimo una scrittura ogni 8s
+    clearTimeout(clientSchedaTimer);
+    clientSchedaTimer=setTimeout(doSave,8000);
+  }else{clearTimeout(clientSchedaTimer);doSave();}
+}
+function closeClientScheda(){
+  coachView=null;plan();toast('Tornato alla tua scheda');
+}
+function applyCoachScheda(id){
+  const l=(st.clients||[]).find(x=>x.id===id); if(!l||!l.scheda||!l.scheda.plan)return toast('Nessuna scheda del coach trovata');
+  if(!confirm('Applicare la scheda del coach? Sostituirà la scheda attuale (le tue schede restano nell\'archivio multi-scheda).'))return;
+  coachView=null;
+  st.plan=JSON.parse(JSON.stringify(l.scheda.plan));st.day=l.scheda.day||0;
+  syncScheda();save();
+  if(window.FormaCloud&&window.FormaCloud.available()){window.FormaCloud.saveLink(id,{schedaApplied:true}).catch(()=>{});}
+  plan();toast('📥 Scheda del coach applicata!');
+}
+
+/* ---- Telemetria verso il coach (solo consenso) ---- */
+function syncTelemetryToCoach(){
+  if(!currentUid||!(window.FormaCloud&&window.FormaCloud.available()))return;
+  const now=Date.now();
+  if(now-lastTelemetrySync<20000)return;
+  const l=(st.clients||[]).find(x=>x.status==='active'&&x.athlete===currentUid);
+  if(!l)return;
+  const cons=l.consenso||{};
+  const allowedT=cons.azioni?['openEx','schedaMod','gen','addEx','testCorso','completamento']:[];
+  if(cons.accessi)allowedT.push('accesso','sessione','logout');
+  const logs=(st.telemetry||[]).filter(e=>allowedT.includes(e.tipo)).slice(-120);
+  lastTelemetrySync=now;
+  window.FormaCloud.saveLink(l.id,{logs}).catch(()=>{});
+}
+
+/* ---- CHAT PT ↔ ALLENATO (persistente, con stato di lettura) ---- */
+function convId(a,b){return [a,b].sort().join('__');}
+let ptChatUnsubSet=false;
+function renderPTChat(container,link){
+  if(!container)return;
+  const myRole=currentUid===link.coach?'coach':'athlete';
+  container.innerHTML=`
+    <div class="pt-chat-box">
+      <div class="pt-msgs" id="pt-msgs"><div class="mu" style="text-align:center;font-size:12px">Caricamento messaggi…</div></div>
+      <form class="pt-in" id="pt-form">
+        <input type="text" id="pt-q" placeholder="Messaggio a ${esc(myRole==='coach'?(link.athleteName||'atleta'):(link.coachName||'coach'))}…" maxlength="800" required>
+        <button type="submit" class="btn" style="padding:8px 16px">Invia ➤</button>
+      </form>
+      <p class="mu" style="font-size:10.5px;margin:0">Messaggi salvati con data e ora (chat monitorata), consultabili dai due collegati. La cronologia non viene cancellata finché il collegamento resta attivo.</p>
+    </div>`;
+  const conv=link.id;
+  const load=()=>{
+    chatUnsub=window.FormaCloud.watchChat(conv,msgs=>{
+      const box=$('#pt-msgs'); if(!box)return;
+      const lastRead=myRole==='coach'?(link.lastReadAthlete||0):(link.lastReadCoach||0);
+      box.innerHTML=msgs.length?msgs.map(m=>{
+        const mine=m.who===myRole;
+        const read=mine&&(m.ts<=lastRead);
+        return `<div class="pt-msg ${m.who}">${esc(m.text)}${m.ts?`<span class="msg-time${mine&&!read?' unread':''}">${new Date(m.ts).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${mine?(read?' • letto':' • inviato'):''}</span>`:''}</div>`;
+      }).join(''):'<div class="mu" style="text-align:center;font-size:12px">Nessun messaggio: scrivi il primo 👋</div>';
+      const mb=$('#pt-msgs'); if(mb)mb.scrollTop=mb.scrollHeight;
+      /* segna come letti i propri messaggi visti */
+      const lastMine=msgs.filter(m=>m.who!==myRole).slice(-1)[0];
+      if(lastMine)window.FormaCloud.markRead(conv,myRole,Date.now()).catch(()=>{});
+    });
+  };
+  if(window.FormaCloud&&window.FormaCloud.available())load();
+  else container.innerHTML='<p class="mu">Serve il cloud attivo per la chat.</p>';
+  const form=$('#pt-form');
+  form.addEventListener('submit',ev=>{
+    ev.preventDefault();
+    const inp=$('#pt-q'); const txt=inp.value.trim(); if(!txt)return;
+    inp.value='';
+    window.FormaCloud.sendChatMsg(conv,{who:myRole,text:txt,ts:Date.now(),name:currentUser}).then(()=>{
+      track('chat','messaggio a '+(myRole==='coach'?(link.athleteName||'atleta'):(link.coachName||'coach')));
+    }).catch(e=>toast('⚠️ Invio non riuscito: '+String(e.message||e).slice(0,50)));
+  });
+}
+function stopPTChat(){if(chatUnsub){chatUnsub();chatUnsub=null;}}
+
+/* ---- CALENDARIO DI RINTRACCIAMENTO ---- */
+function calEvents(){
+  const ev={};
+  const add=(d,type)=>{if(!d)return;const k=(typeof d==='number')?new Date(d).toISOString().slice(0,10):d; (ev[k]=ev[k]||[]).push(type);};
+  (st.history||[]).forEach(h=>add(h.ts,'wod'));
+  (st.weights||[]).forEach(w=>add(w.date,'pes'));
+  (st.telemetry||[]).filter(e=>e.tipo==='accesso').forEach(e=>add(e.t,'acc'));
+  (st.telemetry||[]).filter(e=>e.tipo==='link').forEach(e=>add(e.t,'link'));
+  (st.proRequests||[]).forEach(r=>add((r.date||'').slice(0,10),'link'));
+  /* scadenza pesata: ultima pesata + wFreq giorni */
+  if((st.weights||[]).length&&st.wFreq){
+    const last=st.weights.reduce((a,w)=>w.date>a?w.date:a,'');
+    const due=new Date(last+'T00:00:00');due.setDate(due.getDate()+st.wFreq);
+    if(due>=new Date(Date.now()-2*86400000))add(due.toISOString().slice(0,10),'scad');
+  }
+  return ev;
+}
+function renderCalendar(){
+  const grid=$('#cal-grid'),title=$('#cal-title'),detail=$('#cal-detail');
+  if(!grid)return;
+  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+calOffset);
+  const Y=base.getFullYear(),M=base.getMonth();
+  title.textContent=base.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
+  const ev=calEvents();
+  const today=new Date().toISOString().slice(0,10);
+  const firstDow=(new Date(Y,M,1).getDay()+6)%7;
+  const daysIn=new Date(Y,M+1,0).getDate();
+  let html=CAL_DOW.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for(let i=0;i<firstDow;i++)html+='<div class="cal-day out"></div>';
+  for(let dd=1;dd<=daysIn;dd++){
+    const key=`${Y}-${String(M+1).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    const types=ev[key]||[];
+    html+=`<div class="cal-day${key===today?' today':''}" data-calday="${key}"><b>${dd}</b>
+      <div class="cal-dots">${[...new Set(types)].map(t=>`<i class="cal-dot ${t}"></i>`).join('')}</div></div>`;
+  }
+  grid.innerHTML=html;
+  if(detail)detail.innerHTML='';
+}
+function calDayDetail(key){
+  const ev=calEvents();
+  const types=ev[key]||[];
+  const lbl={wod:'🏋️ Sessioni svolte',pes:'⚖️ Pesate',acc:'🔑 Accessi',link:'🤝 Collegamenti coach / richieste',scad:'⏰ Scadenza pesata'};
+  const wod=(st.history||[]).filter(h=>h.ts&&new Date(h.ts).toISOString().slice(0,10)===key);
+  const det=$('#cal-detail');
+  if(det)det.innerHTML=`<div style="background:var(--bg);border:1px solid var(--ln);border-radius:14px;padding:12px 14px">
+    <b>${new Date(key+'T00:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</b>
+    ${types.length?`<ul style="margin:8px 0 0;padding-left:18px;list-style:disc">${[...new Set(types)].map(t=>{
+      const n=types.filter(x=>x===t).length;
+      return `<li>${lbl[t]}${n>1?` × ${n}`:''}${t==='wod'&&wod.length?': '+esc(wod.map(h=>h.day+' ('+h.sets+' serie, '+h.vol+' kg)').join(', ')):''}</li>`;
+    }).join('')}</ul>`:'<p class="mu" style="margin:6px 0 0">Nessun evento registrato in questo giorno.</p>'}
+  </div>`;
+}
+$('#cal-prev').addEventListener('click',()=>{calOffset--;renderCalendar();});
+$('#cal-next').addEventListener('click',()=>{calOffset++;renderCalendar();});
+document.addEventListener('click',ev=>{
+  const d=ev.target.closest('[data-calday]');
+  if(d)calDayDetail(d.dataset.calday);
+});
+
+/* ============================================================================
+   v16 — HANDLER UI: onboarding, profilo in nav, coach, collegamenti, chat,
+   storico AI, audio, azioni AI, store.
+   ============================================================================ */
+let authRoleSel='individuale';
+document.addEventListener('click',ev=>{
+  const g=s=>ev.target.closest(s);let x;
+  /* Onboarding */
+  if(x=g('[data-obrole]')){selectObRole(x.dataset.obrole);}
+  else if(g('#ob-base')){confirmObRole();$('#ob-dlg').close();toast('✅ Ruolo salvato: '+roleName(st.role)+'. Piano Base attivo!');}
+  else if(g('#ob-sub')){confirmObRole();$('#ob-dlg').close();sendSubRequest();}
+  else if(g('#ob-code')){confirmObRole();$('#ob-dlg').close();openProModal('Attiva il tuo Piano Pro con il codice ricevuto.');}
+  else if(g('#ob-close')){confirmObRole();$('#ob-dlg').close();}
+  else if(g('#banner-onboard-btn')||g('#onboard-btn')||g('#np-onboard')||g('#nav-onboard-link')){ev.preventDefault();openOnboarding(true);}
+  /* Blocco Profilo in nav */
+  else if(g('#np-login')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('login');}
+  else if(g('#np-register')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('register');}
+  else if(g('#np-pro')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openProModal('Attiva il Sistema METRA PRO con il tuo codice.');}
+  else if(g('#np-export')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);exportFullProfileJSON();}
+  else if(g('#np-import')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);$('#imp-profile-file').click();}
+  else if(g('#np-theme')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);$('#theme-btn').click();}
+  /* Selezione ruolo in registrazione */
+  else if(x=g('[data-authrole]')){authRoleSel=x.dataset.authrole;$('#auth-role-chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===x));}
+  /* Selettore ruolo -> plan in onboarding dopo registrazione è gestito dal submit */
+  /* Coach */
+  else if(g('#coach-add-btn')){coachAddClient();}
+  else if(x=g('[data-coach-sel]')){selClient=x.dataset.coachSel;renderCoachPanel();}
+  else if(x=g('[data-coach-open]')){openClientScheda(x.dataset.coachOpen);}
+  else if(x=g('[data-coach-chat]')){
+    const l=(st.clients||[]).find(c=>c.id===x.dataset.coachChat);
+    if(l){const slot=$('#coach-chat-slot');renderPTChat(slot,{id:convId(l.coach,l.athlete),coach:l.coach,athlete:l.athlete,athleteName:l.athleteName,coachName:l.coachName,lastReadCoach:l.lastReadCoach,lastReadAthlete:l.lastReadAthlete});}
+  }
+  else if(x=g('[data-coach-revoke]')){coachRevoke(x.dataset.coachRevoke);}
+  else if(g('[data-coach-close]')){closeClientScheda();}
+  /* Allenato */
+  else if(g('#link-copy-code')){try{navigator.clipboard.writeText(st.linkCode).then(()=>toast('📋 Codice copiato: invialo al tuo allenatore!'));}catch(e){toast('Codice: '+st.linkCode);}}
+  else if(x=g('[data-link-confirm]')){
+    const id=x.dataset.linkConfirm;
+    const cons={};document.querySelectorAll('.link-req [data-cons]').forEach(c=>{cons[c.dataset.cons]=c.checked;});
+    if(!window.FormaCloud||!window.FormaCloud.available())return toast('Serve il cloud attivo');
+    window.FormaCloud.saveLink(id,{status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false})
+      .then(()=>{toast('🤝 Collegamento attivato con le autorizzazioni scelte');track('link','collegamento confermato');})
+      .catch(e=>toast('⚠️ '+String(e.message||e).slice(0,50)));
+  }
+  else if(x=g('[data-link-reject]')){
+    const id=x.dataset.linkReject;
+    if(window.FormaCloud&&window.FormaCloud.available())window.FormaCloud.deleteLink(id).then(()=>toast('Richiesta rifiutata'));
+  }
+  else if(x=g('[data-link-apply]')){applyCoachScheda(x.dataset.linkApply);}
+  else if(x=g('[data-link-revoke]')){
+    const id=x.dataset.linkRevoke;
+    if(!confirm('Revocare il collegamento con il tuo allenatore? I suoi permessi cessano subito.'))return;
+    if(window.FormaCloud&&window.FormaCloud.available())window.FormaCloud.deleteLink(id).then(()=>toast('Collegamento revocato'));
+  }
+  /* Chat AI: storico, proposte azioni */
+  else if(x=g('[data-session-view]')){viewChatSession(+x.dataset.sessionView);}
+  else if(x=g('[data-session-del]')){st.chatSessions.splice(+x.dataset.sessionDel,1);save();renderChatSessions();toast('Conversazione eliminata');}
+  else if(g('#ai-hist-purge')){st.chatSessions=[];save();renderChatSessions();toast('Storico conversazioni eliminato');}
+  else if(x=g('[data-aiapply]')){applyAiAction(+x.dataset.aiapply);x.closest('.ai-proposal').remove();}
+  else if(x=g('[data-aiignore]')){x.closest('.ai-proposal').remove();toast('Proposta AI ignorata');}
+  /* Audio in modalità allenamento */
+  else if(g('#wo-audio-toggle')){st.audioFx=!st.audioFx;save();const b=$('#wo-audio-toggle');if(b)b.textContent=st.audioFx?'🔊 Audio':'🔇 Audio';toast(st.audioFx?'🔊 Segnali sonori attivi (ducking automatico)':'🔇 Segnali sonori disattivati');}
+});
+/* Store: avvisami quando apre (mailto aziendale) */
+$('#store-notify-btn')?.addEventListener('click',ev=>{
+  ev.preventDefault();
+  const url='mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Avvisami all\'apertura dello Store FORMA METRA')+'&body='+encodeURIComponent('Nome utente: '+(currentUser||'ospite')+'\nEmail: '+(cloudEmail||'')+'\nVorrei essere avvisato quando lo Store online apre.');
+  window.location.href=url;
+});
+/* Chiusura dialog onboarding via ESC: salva comunque il ruolo */
+$('#ob-dlg')?.addEventListener('close',()=>{confirmObRole();});
+
+
 /* ============================================================
    FIREBASE CLOUD SYNC + AUTENTICAZIONE (v5 — cloud only, config completa)
    ============================================================
@@ -3402,6 +4372,136 @@ window.FormaCloud = {
       }
       return null;
     }
+  },
+
+  /* ==================== v16: PRO MONOUSO, COLLEGAMENTI, CHAT ==================== */
+
+  /* Codice PRO monouso: transazione su proCodes/{hash}. Il primo riscatto valido
+     VINCOLA il codice all'account (userId) e lo invalida per tutti gli altri.
+     Audit log lato cloud nel documento stesso (usedBy/usedEmail/usedAt). */
+  async claimProCode(hash, uid, email) {
+    if (!(await formaCloudInit())) return { ok: false, reason: 'nocloud' };
+    const { runTransaction, doc, getDoc, setDoc } = formaCloudSDK.fs;
+    const ref = doc(formaCloudSDK.db, 'proCodes', hash);
+    try {
+      return await runTransaction(formaCloudSDK.db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (snap.exists()) {
+          const d = snap.data();
+          if (d.userId === uid) return { ok: true, reason: 'already-yours' };
+          /* Documento "preset" creato dall'admin (userId vuoto, used:false):
+             può essere riscattato dal PRIMO utente che lo usa. */
+          if (!d.userId && !d.used) {
+            tx.set(ref, Object.assign({}, d, { userId: uid, email: email || '', used: true, usedAt: new Date().toISOString(), prevUsedAt: d.usedAt || '' }));
+            return { ok: true, reason: 'first' };
+          }
+          return { ok: false, reason: 'used', you: d.userId === uid };
+        }
+        tx.set(ref, { userId: uid, email: email || '', used: true, usedAt: new Date().toISOString() });
+        return { ok: true, reason: 'first' };
+      });
+    } catch (err) {
+      console.warn('[FORMA] claimProCode:', err);
+      return { ok: false, reason: err && err.code ? err.code : 'error' };
+    }
+  },
+
+  /* Codice identificativo dell'atleta (directory linkCodes/{codice}) */
+  async ensureLinkCode(code, uid, name) {
+    if (!(await formaCloudInit())) return;
+    const { doc, getDoc, setDoc } = formaCloudSDK.fs;
+    const ref = doc(formaCloudSDK.db, 'linkCodes', String(code || '').toUpperCase());
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) await setDoc(ref, { uid, name: name || '', at: new Date().toISOString() });
+    } catch (err) { console.warn('[FORMA] ensureLinkCode:', err); }
+  },
+  async getLinkCode(code) {
+    if (!(await formaCloudInit())) return null;
+    const { doc, getDoc } = formaCloudSDK.fs;
+    try {
+      const snap = await getDoc(doc(formaCloudSDK.db, 'linkCodes', String(code || '').toUpperCase()));
+      return snap.exists() ? snap.data() : null;
+    } catch (err) { console.warn('[FORMA] getLinkCode:', err); return null; }
+  },
+
+  /* Collegamenti: richiesta Push dal coach, conferma esplicita dell'allenato */
+  async createLink(id, data) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { doc, setDoc } = formaCloudSDK.fs;
+    await setDoc(doc(formaCloudSDK.db, 'links', id), Object.assign({ createdAt: new Date().toISOString() }, data));
+  },
+  async saveLink(id, patch) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { doc, setDoc } = formaCloudSDK.fs;
+    await setDoc(doc(formaCloudSDK.db, 'links', id), patch, { merge: true });
+  },
+  async saveLinkScheda(id, scheda) {
+    return this.saveLink(id, { scheda });
+  },
+  async deleteLink(id) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { doc, deleteDoc } = formaCloudSDK.fs;
+    await deleteDoc(doc(formaCloudSDK.db, 'links', id));
+  },
+  watchLinks(uid, cb) {
+    if (!(formaCloudReady && formaCloudSDK.db)) {
+      formaCloudInit().then(() => this.watchLinks(uid, cb));
+      return () => {};
+    }
+    const { collection, onSnapshot, query, where } = formaCloudSDK.fs;
+    const db = formaCloudSDK.db;
+    const merge = {};
+    const apply = () => cb(Object.values(merge).map(x => Object.assign({ id: x.id }, x)));
+    const un1 = onSnapshot(query(collection(db, 'links'), where('coach', '==', uid)), snap => {
+      snap.forEach(d => { merge[d.id] = d.data(); });
+      apply();
+    }, err => console.warn('[FORMA] watchLinks coach:', err));
+    const un2 = onSnapshot(query(collection(db, 'links'), where('athlete', '==', uid)), snap => {
+      snap.forEach(d => { merge[d.id] = d.data(); });
+      apply();
+    }, err => console.warn('[FORMA] watchLinks athlete:', err));
+    return () => { try { un1(); un2(); } catch (e) {} };
+  },
+
+  /* Chat permanente PT ↔ Allenato: chat/{convId} + msgs sottocollezione */
+  async ensureChatConv(convId, users) {
+    if (!(await formaCloudInit())) return;
+    const { doc, getDoc, setDoc } = formaCloudSDK.fs;
+    const ref = doc(formaCloudSDK.db, 'chat', convId);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) await setDoc(ref, { users, createdAt: new Date().toISOString() });
+    } catch (err) { console.warn('[FORMA] ensureChatConv:', err); }
+  },
+  async sendChatMsg(convId, msg) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { collection, addDoc, doc, getDoc, updateDoc } = formaCloudSDK.fs;
+    await this.ensureChatConv(convId, convId.split('__'));
+    await addDoc(collection(formaCloudSDK.db, 'chat', convId, 'msgs'), msg);
+    try {
+      await updateDoc(doc(formaCloudSDK.db, 'chat', convId), { lastMsg: String(msg.text || '').slice(0, 80), lastTs: msg.ts, lastBy: msg.who });
+    } catch (e) {}
+  },
+  watchChat(convId, cb) {
+    if (!(formaCloudReady && formaCloudSDK.db)) {
+      formaCloudInit().then(() => this.watchChat(convId, cb));
+      return () => {};
+    }
+    const { collection, onSnapshot, query, orderBy, limit } = formaCloudSDK.fs;
+    const q = query(collection(formaCloudSDK.db, 'chat', convId, 'msgs'), orderBy('ts', 'asc'), limit(300));
+    return onSnapshot(q, snap => {
+      const msgs = [];
+      snap.forEach(d => msgs.push(d.data()));
+      cb(msgs);
+    }, err => console.warn('[FORMA] watchChat:', err));
+  },
+  async markRead(convId, who, ts) {
+    if (!(await formaCloudInit())) return;
+    const { doc, updateDoc } = formaCloudSDK.fs;
+    try {
+      await updateDoc(doc(formaCloudSDK.db, 'chat', convId), who === 'coach' ? { lastReadCoach: ts } : { lastReadAthlete: ts });
+    } catch (e) {}
   }
 };
 
@@ -3461,13 +4561,19 @@ window.addEventListener('focus', () => { window.syncActiveUserFromCloud(); });
         // sessione ripristinata (stesso browser) -> carica i dati dal cloud
         await finishCloudLogin({ uid: user.uid, email: user.email || '', displayName: user.displayName || '' });
       } else if (!user && currentUid) {
-        // disconnessione avvenuta (es. da un'altra scheda) -> torna ospite
+        // disconnessione avvenuta (es. da un'altra scheda) -> torna ospite,
+        // stessa procedura del logout: chat archiviata e azzerata
+        flushSession();
+        archiveCurrentChat();
         currentUid = null; currentUser = null; cloudData = null; cloudEmail = ''; cloudCreated = '';
+        coachView=null; stopLinkWatch(); ptChatUnsub();
         loadUserState();
+        st.chatHistory=[];
         safeRender(applyProfileInputs); safeRender(cfg); safeRender(lib); safeRender(plan);
         safeRender(renderChatHistory); safeRender(renderWeights); safeRender(initDietUI);
         updateAuthUI();
         if(typeof updateAiModeUI === 'function') updateAiModeUI();
+        if(typeof renderChatSessions==='function')renderChatSessions();
       }
     });
   } catch (e) { console.warn('[FORMA] boot cloud:', e); }
