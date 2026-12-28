@@ -75,6 +75,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Verifica email a due passaggi: il codice in chiaro è leggibile SOLO dalla
+    // Console Firebase (che bypassa le regole) per essere inviato dall'email
+    // aziendale. Il client può solo creare/cancellare il proprio documento.
+    match /verifications/{uid} {
+      allow create, delete: if request.auth != null && request.auth.uid == uid;
+      allow read, update: if false;
+    }
+
     // Nessun'altra raccolta esiste: tutto il resto è negato.
     match /{document=**} {
       allow read, write: if false;

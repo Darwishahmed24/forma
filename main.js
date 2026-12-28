@@ -53,19 +53,16 @@ const LVN={
 
 
 /* ============================================================================
-   DATABASE ESERCIZI: spostato in exercises.js (window.FORMA_DB = { GR, D, EX }).
-   Alias retro-compatibili usati da tutta la logica qui sotto.
+   DATABASE ESERCIZI (v17): SOLO il FREE EXERCISE DB di yuhonas (GitHub —
+   licenza "The Unlicense", pubblico dominio). I vecchi 400 esercizi FORMA
+   (exercises.js + foto ex/eNNN.jpg) sono stati RIMOSSI. Il database vive in
+   freedb.js (window.FORMA_FREEDB): 897 esercizi con doppia foto (0 = posizione
+   iniziale, 1 = contrazione) servita in hotlink da raw.githubusercontent.com.
    ============================================================================ */
-const FORMA_DB=(typeof window!=='undefined'&&window.FORMA_DB)||{GR:{},D:[],EX:[]};
-const GR=FORMA_DB.GR,D=FORMA_DB.D,EX=FORMA_DB.EX;
-/* Media reali (media.js): foto per esercizio + link video YouTube */
+/* Media reali (media.js): segnaposto + link video YouTube */
 const FORMA_MEDIA=(typeof window!=='undefined'&&window.FORMA_MEDIA)||{photo:()=>'',videoUrl:n=>'https://www.youtube.com/results?search_query='+encodeURIComponent(n||'esercizio'),generic:''};
 
-/* ============================================================================
-   FREE EXERCISE DB (yuhonas, GitHub — licenza "The Unlicense", pubblico dominio):
-   897 esercizi integrati con doppia foto (0 = posizione iniziale, 1 = contrazione)
-   servita in hotlink da raw.githubusercontent.com. Unione al database FORMA.
-   ============================================================================ */
+const EX=[];
 const FREEDB=(typeof window!=='undefined'&&Array.isArray(window.FORMA_FREEDB))?window.FORMA_FREEDB:[];
 FREEDB.forEach((f,k)=>{
   if(!f||!f.n)return;
@@ -117,7 +114,8 @@ const defaultState = () => ({
   schede:[], schedaCur:'',
   /* v16: ruoli (coach | allenato | individuale), onboarding, consensi privacy,
      telemetria locale, storico chat AI archiviate (TTL 30 giorni), collegamenti. */
-  role:'individuale', onboarded:false,
+  role:'individuale', onboarded:false, migratedV17:false,
+  verification:{done:false,hash:'',exp:0,attempts:0},
   consenso:{accessi:false, azioni:false, chat:false},
   telemetry:[], chatSessions:[], linkCode:'', clients:[], proRequests:[], proAudit:[],
   audioFx:true,
@@ -153,6 +151,8 @@ function loadUserState(){
       schedaCur:typeof s.schedaCur==='string'?s.schedaCur:'',
       role:['coach','allenato','individuale'].includes(s.role)?s.role:'individuale',
       onboarded:!!s.onboarded,
+      migratedV17:!!s.migratedV17,
+      verification:(s.verification&&typeof s.verification==='object')?Object.assign({done:false,hash:'',exp:0,attempts:0},s.verification):{done:false,hash:'',exp:0,attempts:0},
       consenso:(s.consenso&&typeof s.consenso==='object')?Object.assign({accessi:false,azioni:false,chat:false},s.consenso):{accessi:false,azioni:false,chat:false},
       telemetry:Array.isArray(s.telemetry)?s.telemetry:[],
       chatSessions:Array.isArray(s.chatSessions)?s.chatSessions:[],
@@ -170,6 +170,14 @@ function loadUserState(){
   if(Array.isArray(st.customEx)&&st.customEx.length){
     const seen=new Set();
     st.customEx=st.customEx.filter(c=>{const kk=normExName(c&&c.n);if(!kk||seen.has(kk))return false;seen.add(kk);return true;});
+  }
+  /* Migrazione v17: i vecchi 400 esercizi FORMA sono stati rimossi -> favoriti
+     e massimali registrati con gli INDICI della vecchia libreria non sono più
+     validi: si azzerano una tantum (gli esercizi creati con l'AI restano). */
+  if(!st.migratedV17){
+    st.favs=[];
+    st.rmRecords={};
+    st.migratedV17=true;
   }
   /* Recupera gli esercizi creati con l'AI dal registro locale: anche se il cloud
      li avesse persi (chiusura pagina prima dell'autosave) o non fosse raggiungibile,
@@ -309,40 +317,83 @@ function flushSession(){
 }
 setInterval(()=>{if(currentUser&&document.visibilityState==='visible')flushSession();},5*60*1000);
 
-/* ---- Richiesta abbonamento (mailto verso l'email aziendale) ---- */
-function sendSubRequest(){
+/* ---- Email verso l'indirizzo aziendale (mailto precompilate) ---- */
+function buildSubRequestUrl(piano){
   const role=st.role||'individuale', P=ROLES[role];
+  const pl=Piani[piano]||Piani.annuale;
   const body=[
     'Richiesta abbonamento Sistema METRA PRO',
     '----------------------------------------',
     'Ruolo: '+roleName(role),
-    'Piano richiesto: Pro',
-    'Prezzo annuale: '+P.anno+' €/anno (in alternativa '+P.mese+' €/mese)',
-    'Promo lancio: primi 2 mesi a '+P.promo+' €/mese',
+    'Piano richiesto: '+pl.nome,
+    'Prezzo: '+pl.prezzo(P),
+    (piano==='prova'?'Promo di prova: i primi 2 mesi a '+P.promo+' €/mese, poi si sceglie mensile o annuale.':''),
     'Nome utente: '+(currentUser||'—'),
     'ID utente: '+(currentUid||'non ancora registrato'),
-    'Codice PRO: '+(st.pro&&st.pro.code?st.pro.code:'nessuno (da assegnare)'),
+    'Email verificata: '+(st.verification&&st.verification.done?'SÌ':'NO'),
     'Data richiesta: '+new Date().toLocaleString('it-IT'),
     'Email account: '+(cloudEmail||'—')
+  ].filter(Boolean).join('\n');
+  return 'mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Richiesta abbonamento PRO FORMA METRA — '+roleName(role)+' — piano '+pl.nome)+'&body='+encodeURIComponent(body);
+}
+function buildVerificationUrl(){
+  const body=[
+    'Richiesta codice di verifica FORMA METRA',
+    '----------------------------------------',
+    'Utente: '+(currentUser||'—'),
+    'ID utente: '+(currentUid||'—'),
+    'Email account: '+(cloudEmail||'—'),
+    'Data: '+new Date().toLocaleString('it-IT'),
+    '',
+    'Azione: leggi il codice in Firestore → raccolta verifications → documento '+(currentUid||'—')+' e invialo dall\'indirizzo aziendale a questo utente.'
   ].join('\n');
-  const subj='Richiesta abbonamento PRO FORMA METRA — '+roleName(role);
-  const url='mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
-  window.location.href=url;
+  return 'mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Richiesta codice di verifica — nuovo account FORMA METRA')+'&body='+encodeURIComponent(body);
+}
+/* ---- Richiesta abbonamento (mailto verso l'email aziendale) ---- */
+function sendSubRequest(piano){
+  const role=st.role||'individuale';
+  const pl=Piani[piano]||Piani.annuale;
+  window.location.href=buildSubRequestUrl(piano);
   st.proRequests=st.proRequests||[];
-  st.proRequests.push({date:new Date().toISOString(),role,piano:'pro'});
+  st.proRequests.push({date:new Date().toISOString(),role,piano});
+  st.onboarded=true;
   save();
+  renderRolePanels();
   toast('✉️ Richiesta preparata: si apre il tuo programma email verso '+AZIENDA_EMAIL);
 }
 
-/* ---- Onboarding: ruoli + piani Base/Pro ---- */
-let obRole=null;
+/* ============================================================================
+   ONBOARDING v17 (3 passaggi): RUOLO → VERIFICA EMAIL (codice a 2 passaggi,
+   inviato dall'email aziendale) → PIANO (Prova / Mensile / Annuale) → ATTESA
+   CODICE PRO. Non esiste più l'account "normale": l'account nasce sempre con
+   la richiesta del piano e resta nella ZONA BASE finché l'amministratore non
+   concede il codice PRO, con cui si sblocca tutto.
+   ============================================================================ */
+const Piani={
+  prova:{nome:'Prova (2 mesi promo)',desc:'Attivazione di prova: i primi 2 mesi al prezzo promo del tuo ruolo, poi decidi mensile o annuale.',prezzo:P=>`primi 2 mesi a ${P.promo} €/mese`,tag:'🧪'},
+  mensile:{nome:'Mensile',desc:'Rinnovo mensile, senza vincoli: cancelli quando vuoi.',prezzo:P=>`${P.mese} €/mese`,tag:'📅'},
+  annuale:{nome:'Annuale',desc:'Il piano completo: 12 mesi al prezzo annuo (equivalente a ~2 mesi di vantaggio rispetto al mensile).',prezzo:P=>`${P.anno} €/anno ≈ ${Math.round(P.anno/12)} €/mese`,tag:'📆'}
+};
+let obRole=null, obStep='roles', obPlan='annuale';
 function openOnboarding(force){
   const d=$('#ob-dlg'); if(!d)return;
-  obRole=st.role||'individuale';
-  renderObRoles();
-  $('#ob-plans').style.display='none';
+  if(!obRole)obRole=st.role||'individuale';
+  obStep=!currentUser?'roles':(st.verification&&st.verification.done?'plans':'verify');
+  renderOb();
   if(d.open&&!force)return;
   d.showModal();
+}
+function renderOb(){
+  const d=$('#ob-dlg'); if(!d)return;
+  const stepRoles=$('#ob-roles-wrap'), stepVerify=$('#ob-verify'), stepPlans=$('#ob-plans'), stepWait=$('#ob-wait');
+  if(!stepRoles)return;
+  stepRoles.style.display=obStep==='roles'?'grid':'none';
+  stepVerify.style.display=obStep==='verify'?'block':'none';
+  stepPlans.style.display=obStep==='plans'?'grid':'none';
+  stepWait.style.display=obStep==='wait'?'block':'none';
+  renderObRoles();
+  if(obStep==='verify')renderObVerify();
+  if(obStep==='plans')renderObPlans();
 }
 function renderObRoles(){
   const box=$('#ob-roles'); if(!box)return;
@@ -354,26 +405,99 @@ function renderObRoles(){
 }
 function selectObRole(k){
   obRole=k;
-  const R=ROLES[k];
   renderObRoles();
-  $('#ob-plans').style.display='grid';
-  $('#ob-price').innerHTML=`${R.anno} € / anno <span class="mu" style="font:600 14px Figtree,sans-serif">• oppure ${R.mese} € / mese</span>`;
-  $('#ob-promo').innerHTML=`🎁 <b>Promo lancio:</b> i primi 2 mesi a <b>${R.promo} €/mese</b> per il ruolo "${roleName(k)}" (poi ${R.anno} €/anno oppure ${R.mese} €/mese).`;
 }
-function confirmObRole(){
+function obNextFromRoles(){
   st.role=obRole||'individuale';
+  if(st.consenso)st.consenso.chat=true;
+  save();updateAuthUI();
+  if(!currentUser){
+    obStep='verify';renderOb();
+    $('#ob-verify-noacc').style.display='block';
+    return;
+  }
+  obStep=(st.verification&&st.verification.done)?'plans':'verify';
+  renderOb();
+  if(obStep==='verify'&&!st.verification.hash)startEmailVerification();
+}
+/* ---- Passaggio 2: verifica email con codice (2 passaggi) ---- */
+function renderObVerify(){
+  const v=st.verification||{};
+  const mv=$('#ob-verify-mail'); if(mv)mv.textContent=AZIENDA_EMAIL;
+  const el=$('#ob-verify-status'); if(!el)return;
+  const cloud=window.FormaCloud&&window.FormaCloud.available();
+  el.innerHTML=v.hash&&v.exp>Date.now()
+    ?`⏳ Codice inviato alla richiesta: controlla la tua casella di posta (mittente <b>${esc(AZIENDA_EMAIL)}</b>, controlla anche lo spam) e inserisci qui il codice a 6 cifre. Scadenza: ${new Date(v.exp).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}.`
+    :'📧 Genera la richiesta di verifica: riceverai dall\'email aziendale un codice a 6 cifre da inserire qui.';
+  const local=$('#ob-verify-local');
+  if(local)local.style.display=(!cloud&&v.localCode)?'block':'none';
+  if(local&&v.localCode)local.innerHTML=`<b>Modalità locale (cloud non configurato):</b> codice di verifica = <b style="font-size:20px;letter-spacing:.2em;color:var(--pri)">${esc(v.localCode)}</b>`;
+}
+function startEmailVerification(){
+  if(!currentUser)return toast('Crea prima l\'account: il codice viene legato alla tua email');
+  const code=String(Math.floor(100000+Math.random()*900000));
+  const exp=Date.now()+15*60*1000;
+  st.verification={done:false,hash:sha256hex(code),exp,attempts:0,localCode:code};
+  save();
+  /* Documento per l'amministratore (sola lettura da Console Firebase, fuori
+     dalle regole client): contiene il codice da inviare dall'email aziendale. */
+  if(window.FormaCloud&&window.FormaCloud.available()){
+    window.FormaCloud.createVerification(currentUid,{code,email:cloudEmail||currentUser,username:currentUser,exp:new Date(exp).toISOString(),createdAt:new Date().toISOString()})
+      .catch(e=>console.warn('[FORMA] createVerification:',e));
+  }
+  renderObVerify();
+  /* Email di richiesta al gestore: lui risponde dall'indirizzo aziendale col codice */
+  window.location.href=buildVerificationUrl();
+  toast('📧 Richiesta di verifica preparata: attendi il codice dall\'email aziendale');
+}
+function checkVerificationCode(){
+  const inp=$('#ob-code');
+  const v=st.verification||{};
+  const status=$('#ob-verify-status');
+  const code=String(inp&&inp.value||'').trim();
+  if(!v.hash)return toast('Genera prima la richiesta di verifica');
+  if(Date.now()>v.exp){status.innerHTML='⛔ Codice scaduto: premi "Rinvia richiesta" per un nuovo codice.';return;}
+  if(v.attempts>=5){status.innerHTML='⛔ Troppi tentativi: premi "Rinvia richiesta" per un nuovo codice.';return;}
+  if(sha256hex(code)===v.hash){
+    st.verification=Object.assign({},v,{done:true,hash:'',exp:0,attempts:0,localCode:''});
+    save();
+    if(window.FormaCloud&&window.FormaCloud.available()){window.FormaCloud.deleteVerification(currentUid).catch(()=>{});}
+    toast('✅ Email verificata! Ora scegli il piano.');
+    obStep='plans';
+    renderOb();
+  }else{
+    st.verification.attempts=(v.attempts||0)+1;
+    save();
+    status.innerHTML='❌ Codice non corretto ('+st.verification.attempts+'/5 tentativi). Controlla l\'email ricevuta da '+esc(AZIENDA_EMAIL)+'.';
+  }
+}
+/* ---- Passaggio 3: piano (Prova / Mensile / Annuale) ---- */
+function renderObPlans(){
+  const R=ROLES[obRole||st.role||'individuale'];
+  const box=$('#ob-plan-cards'); if(!box)return;
+  box.innerHTML=Object.keys(Piani).map(k=>{
+    const pl=Piani[k];
+    return `<button type="button" class="ob-role${obPlan===k?' on':''}" data-obplan="${k}" style="text-align:left">
+      <b>${pl.tag} ${pl.nome}</b><span style="color:var(--pri);font-weight:800">${pl.prezzo(R)}</span><span>${pl.desc}</span></button>`;
+  }).join('');
+  const head=$('#ob-plan-head');
+  if(head)head.textContent='Piano per: '+roleName(obRole||st.role);
+}
+function selectObPlan(k){obPlan=k;renderObPlans();}
+function confirmObDone(){
   st.onboarded=true;
-  if(st.consenso)st.consenso.chat=true; // chat AI monitorata: consenso d'uso base
   save();
   renderRolePanels();
   updateAuthUI();
 }
+
 
 /* ---- Logout: archivia la chat, azzera la conversazione, flush sessione ---- */
 async function doLogout(){
   flushSession();
   archiveCurrentChat();
   st.chatHistory=[];
+  window._aiProposals=[];
   track('logout','uscita dall\'account');
   if(window.FormaCloud?.authLogout) window.FormaCloud.authLogout();
   if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){try{await window.FormaCloud.flushSave();}catch(e){}}
@@ -514,7 +638,7 @@ function updateAuthUI(){
     if(npUser){
       npUser.style.display='block';
       const nm=$('#np-name'); if(nm)nm.textContent=currentUser;
-      const rl=$('#np-role'); if(rl)rl.textContent='Ruolo: '+roleName(st.role)+(isPro()?' • ⭐ PRO':' • Piano Base');
+      const rl=$('#np-role'); if(rl)rl.textContent='Ruolo: '+roleName(st.role)+(isPro()?' • ⭐ PRO attivo':' • Zona base — in attesa del codice PRO');
     }
   } else {
     btn.classList.remove('logged');
@@ -653,7 +777,7 @@ const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
    con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
    riceve le richieste di abbonamento: sostituiscilo con quello reale.
    ============================================================================ */
-const AZIENDA_EMAIL='darwishsj26@gmail.com'; // TODO proprietario: inserire l'email aziendale reale
+const AZIENDA_EMAIL='info@forma-metra.it'; // TODO proprietario: inserire l'email aziendale reale
 const ROLES={
   coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
   allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},
@@ -1785,11 +1909,11 @@ function ailAll(e){
   for(const k in st.ail){ if(st.ail[k]&&AIL[k]&&AIL[k].re.test(e.n))return false; }
   return true;
 }
-/* Foto: esercizi Free Exercise DB e custom usano la loro foto (0 = posizione
-   iniziale), gli altri ex/eNNN.jpg */
+/* Foto: Free Exercise DB e custom usano la loro foto (0 = posizione iniziale);
+   senza foto (o esercizio custom senza immagine) si usa il segnaposto. */
 function photoOf(e){
   if(e && e.photo)return e.photo;
-  return FORMA_MEDIA.photo(e);
+  return FORMA_MEDIA.generic;
 }
 /* Seconda foto (1 = contrazione): solo esercizi con doppia immagine (Free Exercise DB) */
 function photo1Of(e){
@@ -2308,10 +2432,10 @@ if('serviceWorker' in navigator && /^https/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 const HERO = EX.reduce((acc, e, idx) => {
-  if (/pistol squat \(squat|muscle-up alla sbarra|front lever \(isometria|handstand hold|tuck planche|l-sit a terra|human flag/i.test(e.n)) acc.push(idx);
+  if (/muscle-?up|front lever|handstand|tuck planche|l-?sit|human flag|pistol squat|dragon flag/i.test(e.n)) acc.push(idx);
   return acc;
 }, []);
-if (!HERO.length) HERO.push(2, 50, 52, 65, 67, 92);
+if (!HERO.length) HERO.push(0, 100, 200, 300);
 
 (function initHeroPhoto(){
   const h=$('#hf'), c=$('#hc');
@@ -2319,7 +2443,7 @@ if (!HERO.length) HERO.push(2, 50, 52, 65, 67, 92);
   let idx=0;
   const show=()=>{
     const e=EX[HERO[idx % HERO.length]]; idx++;
-    h.innerHTML=`<img src="${FORMA_MEDIA.photo(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic">`;
+    h.innerHTML=`<img src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic">`;
     if(c) c.textContent=e.n;
   };
   show();
@@ -2427,7 +2551,7 @@ async function testGeminiApiKey(apiKey){
 function getAiWelcomeHtml(){
   const disclaimer=`\n\n<span class="mu" style="font-size:11.5px;display:block;margin-top:6px">⚠️ Chat monitorata: messaggi salvati con data/ora, azzerata al logout, storico laterale eliminato automaticamente dopo 30 giorni. Le modifiche proposte vengono applicate solo dopo la tua conferma.</span>`;
   if(!isPro()){
-    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate, azioni dirette su scheda e profilo, progressioni su misura. Attiva PRO dal pulsante ⭐ in alto.${disclaimer}</div>`;
+    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate, azioni dirette su scheda e profilo, progressioni su misura. Inserisci il codice PRO ricevuto (pulsante ⭐ in alto) per sbloccare tutto.${disclaimer}</div>`;
   }
   if(!st.geminiKey || !st.geminiKey.trim()){
     return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate e azioni dirette sulla scheda, clicca su "Registra API Gemini" qui in alto.${disclaimer}</div>`;
@@ -2517,13 +2641,48 @@ function applyAiAction(idx){
   save();cfg();plan();
   toast(applied?('✅ Modifiche AI applicate ('+applied+')'+(skipped.length?' • '+skipped.length+' ignorate':'')):'⚠️ Nessuna modifica applicata: esercizi non riconosciuti');
 }
+/* Termini italiani comuni -> parole inglesi presenti nei nomi del Free Exercise DB
+   (i più lunghi vanno prima: "panca piana" prima di "panca") */
+const IT_EN_HINTS=[
+  [/panca piana( con bilanciere)?/gi,'bench press'],
+  [/a corpo libero|corpo libero/gi,'bodyweight'],
+  [/spinte? militar[ei]/gi,'press'],[/spinte?\b( sopra la testa| overhead)?/gi,'press'],
+  [/stacco( rumeno| terrestre)?/gi,'deadlift'],
+  [/flessioni (delle )?braccia|flessioni/gi,'push up'],
+  [/trazioni (alla sbarra|avvolte )?/gi,'pull up'],
+  [/rematore/gi,'row'],[/affondi/gi,'lunge'],[/squat/gi,'squat'],
+  [/bilanciere/gi,'barbell'],[/manubri\b|manubrio/gi,'dumbbell'],
+  [/cavi\b/gi,'cable'],[/polpacci/gi,'calf'],[/addominali/gi,'crunch'],
+  [/glutei|ponte glutei/gi,'bridge'],[/lat machine|lat\b/gi,'pulldown'],
+  [/panca\b/gi,'bench'],[/dip\b/gi,'dip'],[/curl/gi,'curl'],[/plank/gi,'plank']
+];
+/* Risolve il nome di un esercizio proposto dall'AI su un esercizio reale della
+   libreria (nomi in INGLESE). Ordine: nome esatto -> ricerca generica ->
+   sinonimi IT→EN -> confronto a parole intere con punteggio. */
 function resolveAiExercise(x){
   if(!x)return null;
-  const name=String(x.esercizio||x.nome||'').trim();
+  let name=String(x.esercizio||x.nome||'').trim();
   if(!name)return null;
-  let e=findBestExercise(name);
-  if(!e){const nq=normExName(name);e=EX.find(en=>normExName(en.n)===nq);}
-  if(!e){e=EX.find(en=>en.n.toLowerCase().includes(name.toLowerCase().split(' ')[0]));}
+  const nq=normExName(name);
+  let e=EX.find(en=>normExName(en.n)===nq)||findBestExercise(name);
+  if(!e){
+    const hinted=IT_EN_HINTS.reduce((n,[re,rep])=>n.replace(re,rep),name);
+    const toks=[...new Set(normExName(hinted).split(' ').filter(w=>w&&w.length>=2))];
+    const wordSets=EX.map(en=>normExName(en.n).split(' '));
+    const useful=toks.filter(t=>wordSets.some(w=>w.includes(t)));
+    if(useful.length){
+      let best=null,bestSc=0,bestLen=1e9;
+      EX.forEach((en,idx)=>{
+        const words=wordSets[idx];
+        let hits=0;
+        useful.forEach(t=>{ if(words.includes(t))hits++; });
+        if(hits<Math.max(1,Math.ceil(useful.length/2)))return;
+        const sc=hits*10-words.length;
+        if(sc>bestSc||(sc===bestSc&&en.n.length<bestLen)){bestSc=sc;bestLen=en.n.length;best=en;}
+      });
+      e=best;
+    }
+  }
   if(!e)return null;
   return {i:e.i,serie:x.serie,reps:x.reps,recupero:x.recupero,note:x.note||x.progressione};
 }
@@ -2539,7 +2698,7 @@ function findBestExercise(query){
   if(dup) return EX[dup.i]||dup;
   let exact = EX.find(e => !e.custom && e.n.toLowerCase().includes(q));
   if(exact) return exact;
-  const tokens = q.split(/\s+/).filter(w => w.length > 2 && !['con','alla','alle','per','del','gli','una','che','come','faccio'].includes(w));
+  const tokens = [...new Set(q.split(/\s+/).filter(w => w.length > 2 && !['con','alla','alle','per','del','gli','una','che','come','faccio'].includes(w)))];
   if(!tokens.length) return null;
   let best = null, bestScore = 0;
   EX.forEach(e => {
@@ -2662,7 +2821,7 @@ Profilo Utente (${currentUser}): Obiettivo=${GN[st.goal]}, Livello=${LV[st.maxLv
 IMPORTANTE — azioni strutturate: se la richiesta dell'utente implica una MODIFICA CONCRETA alla scheda o al profilo (es. "crea un giorno di allenamento con progressione per chiudere il primo muscle up", "aggiungi 2 esercizi per le spalle al giorno 1", "portami su 4 giorni a settimana"), rispondi normalmente E alla fine aggiungi una riga esattamente:
 ###AZIONI### [{"tipo":"aggiungi_giorno","nome":"nome giorno","esercizi":[{"esercizio":"nome esercizio della libreria","serie":3,"reps":"6-8","recupero":120,"progressione":"nota"}]}]
 Tipi supportati: aggiungi_giorno (nome, esercizi[]), aggiungi_esercizi (giorno: numero 1-based, esercizi[]), modifica_profilo (obiettivo: massa|forza|definizione|salute|resistenza|crossfit, giorni: 2-6, livello: 1-3, note).
-Usa SOLO esercizi plausibili della libreria (nomi reali di esercizi, es. "Muscle-up alla sbarra", "Trazioni negative", "Push-up"). Il JSON sarà proposto all'utente con conferma esplicita prima di qualsiasi modifica.`;
+La libreria usa i NOMI IN INGLESE del Free Exercise DB: nel campo "esercizio" scrivi il nome esatto inglese (es. "Muscle Up", "Pull-ups", "Push-ups", "Barbell Bench Press", "Chin-Up", "Dips", "Pistol Squat"). Il JSON sarà proposto all'utente con conferma esplicita prima di qualsiasi modifica.`;
   const fullPrompt = sysContext + '\n\nDomanda utente: ' + txt;
 
   try{
@@ -2713,10 +2872,9 @@ Usa SOLO esercizi plausibili della libreria (nomi reali di esercizi, es. "Muscle
       st.chatHistory.push({who:'bot',text:(head||reply).slice(0,1200),ts:Date.now()});
       save();
       if(Array.isArray(actions)&&actions.length){
-        renderAiProposal(actions);
-        st.chatHistory.push({who:'bot',text:'🤖 Ti ho preparato '+actions.length+' modifica/proposta: premi "Applica ora" per confermarla.',ts:Date.now()});
-        save();
-        renderChatHistory();
+        renderChatHistory();            // prima allinea i messaggi con timestamp
+        renderAiProposal(actions);      // poi APPENDE la card con i pulsanti (non viene più cancellata)
+        addChatMsg('🤖 Ti ho preparato '+actions.length+' proposta: premi "✅ Applica ora" per confermarla, oppure Ignora.','bot');
       }
     }else{
       thinkingMsg.textContent = reply;
@@ -2755,6 +2913,7 @@ $$('.ai-quick button').forEach(btn => {
 
 $('#ai-clear').addEventListener('click', () => {
   st.chatHistory = [];
+  window._aiProposals = [];
   save();
   renderChatHistory();
 });
@@ -3031,7 +3190,8 @@ function currentPayload(){
     ail:st.ail||{gk:0,sc:0,sp:0,po:0}, rmRecords:st.rmRecords||{}, customEx:st.customEx||[],
     pro:st.pro||{active:false,code:'',date:''}, corso:st.corso||{}, wGoal:st.wGoal||3,
     schede:Array.isArray(st.schede)?st.schede:[], schedaCur:st.schedaCur||'',
-    role:st.role||'individuale', onboarded:!!st.onboarded,
+    role:st.role||'individuale', onboarded:!!st.onboarded, migratedV17:!!st.migratedV17,
+    verification:st.verification||{done:false,hash:'',exp:0,attempts:0},
     consenso:st.consenso||{accessi:false,azioni:false,chat:false},
     telemetry:(st.telemetry||[]).slice(-TELEMETRY_MAX), chatSessions:(st.chatSessions||[]).slice(0,10),
     linkCode:st.linkCode||'', clients:Array.isArray(st.clients)?st.clients:[],
@@ -3159,7 +3319,8 @@ $('#auth-form').addEventListener('submit', async ev => {
       try{
         const cred = await window.FormaCloud.authRegister(ident, pass);
         await finishCloudLogin({ uid: cred.uid, email: isEmail ? ident : '' }, ident);
-        /* Ruolo scelto durante la registrazione + onboarding ruoli/piani */
+        /* Ruolo scelto durante la registrazione + onboarding: verifica email,
+           poi piano (prova/mensile/annuale), poi zona base in attesa del codice */
         st.role=authRoleSel||'individuale';
         st.onboarded=false;
         save();
@@ -3833,7 +3994,7 @@ function renderRoleBanner(){
   const el=$('#role-banner'); if(!el)return;
   if(!currentUser){el.innerHTML='';return;}
   if(!st.onboarded){
-    el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa la configurazione:</b> scegli il tuo ruolo (Allenatore / Allenato / Sportivo individuale) e il piano preferito.</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Scegli ora</button></div>`;
+    el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa l'attivazione:</b> verifica l'email con il codice ricevuto, invia la richiesta del piano (prova / mensile / annuale) e inserisci il codice PRO quando lo ricevi.</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Continua</button></div>`;
   }else el.innerHTML='';
 }
 
@@ -4123,12 +4284,16 @@ document.addEventListener('click',ev=>{
 let authRoleSel='individuale';
 document.addEventListener('click',ev=>{
   const g=s=>ev.target.closest(s);let x;
-  /* Onboarding */
+  /* Onboarding: ruoli → verifica email → piano → attesa codice */
   if(x=g('[data-obrole]')){selectObRole(x.dataset.obrole);}
-  else if(g('#ob-base')){confirmObRole();$('#ob-dlg').close();toast('✅ Ruolo salvato: '+roleName(st.role)+'. Piano Base attivo!');}
-  else if(g('#ob-sub')){confirmObRole();$('#ob-dlg').close();sendSubRequest();}
-  else if(g('#ob-code')){confirmObRole();$('#ob-dlg').close();openProModal('Attiva il tuo Piano Pro con il codice ricevuto.');}
-  else if(g('#ob-close')){confirmObRole();$('#ob-dlg').close();}
+  else if(g('#ob-roles-next')){obNextFromRoles();}
+  else if(g('#ob-verify-start')||g('#ob-verify-resend')){startEmailVerification();}
+  else if(g('#ob-verify-check')){checkVerificationCode();}
+  else if(x=g('[data-obplan]')){selectObPlan(x.dataset.obplan);}
+  else if(g('#ob-sub')){sendSubRequest(obPlan);obStep='wait';renderOb();}
+  else if(g('#ob-code')){confirmObDone();$('#ob-dlg').close();openProModal('Inserisci il codice PRO ricevuto dall\'amministratore: sblocca tutto.');}
+  else if(g('#ob-close')){confirmObDone();$('#ob-dlg').close();}
+  else if(g('#ob-wait-close')){confirmObDone();$('#ob-dlg').close();}
   else if(g('#banner-onboard-btn')||g('#onboard-btn')||g('#np-onboard')||g('#nav-onboard-link')){ev.preventDefault();openOnboarding(true);}
   /* Blocco Profilo in nav */
   else if(g('#np-login')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('login');}
@@ -4185,8 +4350,8 @@ $('#store-notify-btn')?.addEventListener('click',ev=>{
   const url='mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Avvisami all\'apertura dello Store FORMA METRA')+'&body='+encodeURIComponent('Nome utente: '+(currentUser||'ospite')+'\nEmail: '+(cloudEmail||'')+'\nVorrei essere avvisato quando lo Store online apre.');
   window.location.href=url;
 });
-/* Chiusura dialog onboarding via ESC: salva comunque il ruolo */
-$('#ob-dlg')?.addEventListener('close',()=>{confirmObRole();});
+/* Chiusura dialog onboarding via ESC: salva comunque lo stato raggiunto */
+$('#ob-dlg')?.addEventListener('close',()=>{confirmObDone();});
 
 
 /* ============================================================
@@ -4502,6 +4667,21 @@ window.FormaCloud = {
     try {
       await updateDoc(doc(formaCloudSDK.db, 'chat', convId), who === 'coach' ? { lastReadCoach: ts } : { lastReadAthlete: ts });
     } catch (e) {}
+  },
+
+  /* Verifica email a due passaggi: il codice in CHIARO vive SOLO nel documento
+     verifications/{uid}, leggibile dall'amministratore dalla Console Firebase
+     (la Console bypassa le regole) per inviarlo dall'email aziendale.
+     Il client può creare/cancellare il proprio documento, mai leggerlo. */
+  async createVerification(uid, data) {
+    if (!(await formaCloudInit())) return;
+    const { doc, setDoc } = formaCloudSDK.fs;
+    await setDoc(doc(formaCloudSDK.db, 'verifications', uid), data);
+  },
+  async deleteVerification(uid) {
+    if (!(await formaCloudInit())) return;
+    const { doc, deleteDoc } = formaCloudSDK.fs;
+    await deleteDoc(doc(formaCloudSDK.db, 'verifications', uid)).catch(() => {});
   }
 };
 

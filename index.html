@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="FORMA 400: genera schede di allenamento su misura tra oltre 400 esercizi (palestra, calisthenics, CrossFit), calcola calorie, macro, acqua, cardio e 1RM, crea la tua dieta su misura e chatta con l'AI Coach.">
-<title>FORMA 400 v16 – Schede, Libreria Completa, Dieta Su Misura & AI Coach</title>
+<title>FORMA 400 v17 – Schede, Libreria Completa, Dieta Su Misura & AI Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
@@ -571,9 +571,10 @@
         </div>
         <button class="chip" id="ai-clear" style="font-size:12px;padding:5px 12px">Pulisci chat</button>
       </div>
-      <div class="ai-disclaimer" id="ai-disclaimer">
-        ⚠️ <b>Chat monitorata:</b> ogni messaggio viene salvato con <b>data e ora</b>. Al <b>logout</b> la conversazione si azzera e finisce nello <b>storico laterale</b>, eliminato <b>automaticamente dopo 30 giorni</b>. L'AI può proporre modifiche a scheda e profilo: vengono applicate solo dopo la tua conferma esplicita.
-      </div>
+      <details class="ai-disclaimer" id="ai-disclaimer">
+        <summary>⚠️ Chat monitorata — regole e privacy (clicca per i dettagli)</summary>
+        <div style="margin-top:8px">Ogni messaggio viene salvato con <b>data e ora</b>. Al <b>logout</b> la conversazione si azzera e finisce nello <b>storico laterale</b>, eliminato <b>automaticamente dopo 30 giorni</b>. L'AI può proporre modifiche a scheda e profilo: vengono applicate solo con il pulsante <b>✅ Applica ora</b>, dopo la tua conferma esplicita.</div>
+      </details>
       <div class="ai-msgs" id="ai-msgs">
         <div class="msg bot">Ciao! Sono l'assistente di base di FORMA 400. Posso fornirti informazioni generiche su esercizi, progressioni e calcolatori.
 
@@ -721,30 +722,47 @@
 </dialog>
 <dialog id="dlg"><div id="dc"></div></dialog>
 
-<!-- DIALOG ONBOARDING: RUOLI + PIANI BASE/PRO -->
+<!-- DIALOG ONBOARDING: RUOLO → VERIFICA EMAIL → PIANO → ATTESA CODICE -->
 <dialog id="ob-dlg" style="max-width:680px">
   <div style="padding:26px;position:relative">
     <button class="x" id="ob-close" aria-label="Chiudi">✕</button>
     <h2 style="margin-bottom:6px">🎓 Benvenuto nel Sistema METRA</h2>
-    <p class="mu" style="margin-bottom:16px">Scegli il tuo <b>ruolo</b>: prezzi, pannelli e strumenti si adattano a chi sei. Potrai cambiarlo dal blocco Profilo in alto.</p>
-    <div class="ob-roles" id="ob-roles"></div>
-    <div id="ob-plans" style="display:none">
-      <h4 style="margin-top:20px;margin-bottom:10px">Scegli il tuo piano</h4>
-      <div class="ob-tiles">
-        <div class="ob-tile">
-          <h3>🆓 Piano Base</h3>
-          <p class="mu" style="font-size:13px">Generatore schede basato su principi, libreria completa (FORMA + Free Exercise DB), calcolatori, modalità allenamento con effetti audio, foto posizione iniziale.</p>
-          <button class="btn" id="ob-base" style="margin-top:auto">Continua con il Piano Base</button>
-        </div>
-        <div class="ob-tile pro">
-          <h3>⭐ Piano Pro <span class="pro-badge">consigliato</span></h3>
-          <p class="ob-price" id="ob-price">—</p>
-          <p class="mu" style="font-size:13px">Corso METRA con test di sbarramento, spazio personale completo, dieta su misura, AI Gemini avanzata con azioni dirette su scheda/profilo, foto "contrazione", logica Pro del generatore, sync cloud, pannelli coach/clienti.</p>
-          <button class="btn" id="ob-sub" style="margin-top:auto">✉️ Manda richiesta abbonamento</button>
-          <button class="chip" id="ob-code" style="margin-top:8px">🎟️ Ho già un codice PRO</button>
-        </div>
+    <p class="mu" id="ob-subtitle" style="margin-bottom:16px">Tre passaggi e sei dentro: scegli il ruolo, verifica l'email con il codice ricevuto dall'indirizzo aziendale, poi scegli il piano. Al primo accesso sei nella zona base: con il codice PRO che ti concederemo si sblocca tutto.</p>
+
+    <!-- PASSO 1: RUOLO -->
+    <div id="ob-roles-wrap" style="display:grid;gap:12px">
+      <p class="mu" style="margin:0;font-size:13px"><b>Passo 1 di 3</b> — Chi sei? Prezzi e pannelli si adattano al ruolo.</p>
+      <div class="ob-roles" id="ob-roles"></div>
+      <button class="btn" id="ob-roles-next" style="justify-content:center">Continua ➜</button>
+    </div>
+
+    <!-- PASSO 2: VERIFICA EMAIL -->
+    <div id="ob-verify" style="display:none">
+      <p class="mu" style="margin:0 0 12px;font-size:13px"><b>Passo 2 di 3</b> — Conferma email in due passaggi: invii la richiesta, ricevi dall'indirizzo aziendale <b id="ob-verify-mail">info@forma-metra.it</b> un codice a 6 cifre e lo rimetti qui.</p>
+      <div id="ob-verify-status" class="pi-card" style="margin-bottom:12px"></div>
+      <div id="ob-verify-local" class="pi-card" style="display:none;margin-bottom:12px"></div>
+      <div id="ob-verify-noacc" style="display:none;margin-bottom:12px" class="pi-card">🔒 Il codice viene legato al tuo account: prima <b>crea l'account</b> (Registrati), poi torna qui.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="ob-code" type="text" inputmode="numeric" maxlength="6" placeholder="Codice a 6 cifre" style="width:170px;text-align:center;letter-spacing:.25em;font-weight:800;font-size:16px">
+        <button class="btn" id="ob-verify-check">✅ Verifica codice</button>
+        <button class="chip" id="ob-verify-start">📧 Genera / rinvia richiesta</button>
       </div>
-      <p class="mu" id="ob-promo" style="font-size:12.5px;margin-top:10px"></p>
+    </div>
+
+    <!-- PASSO 3: PIANO -->
+    <div id="ob-plans" style="display:none;gap:12px">
+      <p class="mu" style="margin:0 0 4px;font-size:13px"><b>Passo 3 di 3</b> — <span id="ob-plan-head">Piano</span>: scegli prova, mensile o annuale. La richiesta va all'email aziendale e resta nella <b>zona base</b> finché non ti concediamo il codice PRO.</p>
+      <div class="ob-roles" id="ob-plan-cards"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="ob-sub">✉️ Manda richiesta abbonamento</button>
+        <button class="chip" id="ob-code">🎟️ Ho già un codice PRO</button>
+      </div>
+    </div>
+
+    <!-- ATTESA CODICE -->
+    <div id="ob-wait" style="display:none">
+      <p class="pi-card" style="font-size:14px">✅ Richiesta inviata! <b>Sei nella zona base</b>: puoi esplorare la libreria, generare schede e usare i calcolatori. Quando l'amministratore ti concede il <b>codice PRO</b> (arriva dall'email aziendale), inseriscilo dal pulsante ⭐ PRO in alto (o da Profilo → Ruolo & Abbonamento) e si sblocca tutto: corso con test, spazio personale, dieta, AI avanzata con azioni dirette, pannelli coach/clienti.</p>
+      <button class="btn" id="ob-wait-close" style="margin-top:12px">Ho capito, chiudi</button>
     </div>
   </div>
 </dialog>
@@ -789,8 +807,6 @@
 
 <!-- Config Firebase: generato dal workflow in produzione / git-ignored in locale -->
 <script src="firebase-config.js"></script>
-<!-- Database esercizi (window.FORMA_DB): solo dati, PRIMA di main.js -->
-<script src="exercises.js"></script>
 <!-- Foto e video reali degli esercizi (window.FORMA_MEDIA), PRIMA di main.js -->
 <script src="media.js"></script>
 <!-- Corso Sistema METRA (window.FORMA_CORSO): contenuti del corso PRO, PRIMA di main.js -->

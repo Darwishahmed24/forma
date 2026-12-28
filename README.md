@@ -1,6 +1,6 @@
 # FORMA 400 — Sistema METRA
 
-App fitness single-page (v16): generatore di schede basato su principi, **1.297 esercizi** (400 FORMA + 897 del Free Exercise DB yuhonas) con **foto e video reali** e doppia foto 0/1 (posizione iniziale/contrazione), ruoli Allenatore/Allenato/Sportivo con collegamento coach↔atleta, piani Base/Pro, test di sbarramento nel corso, effetti audio con ducking, calendario di rintracciamento, telemetria per il coach, chat PT↔atleta, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta, AI Coach, **Dashboard Progressi** (tonnellaggio, streak, grafici), **Modalità Allenamento** a schermo intero, **multi-scheda** e **Sistema METRA PRO** (corso di teoria + quiz + certificato + sincronizzazione cloud). Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
+App fitness single-page (v17): generatore di schede basato su principi, **897 esercizi** del Free Exercise DB di yuhonas (GitHub) con **foto e video reali** e doppia foto 0/1 (posizione iniziale/contrazione), ruoli Allenatore/Allenato/Sportivo con collegamento coach↔atleta, piani Base/Pro, test di sbarramento nel corso, effetti audio con ducking, calendario di rintracciamento, telemetria per il coach, chat PT↔atleta, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta, AI Coach, **Dashboard Progressi** (tonnellaggio, streak, grafici), **Modalità Allenamento** a schermo intero, **multi-scheda** e **Sistema METRA PRO** (corso di teoria + quiz + certificato + sincronizzazione cloud). Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
 
 ---
 
@@ -13,12 +13,11 @@ App fitness single-page (v16): generatore di schede basato su principi, **1.297 
 | `index.html` | Pagina e interfaccia |
 | `style.css` | Stili (tema chiaro/scuro, mobile) |
 | `main.js` | Logica dell'app + cloud sync. I codici PRO non ci sono in chiaro: solo i loro **hash SHA-256** (`PRO_HASHES`) |
-| `exercises.js` | Database dei 400 esercizi FORMA |
 | `freedb.js` | Integrazione del Free Exercise DB di yuhonas (897 esercizi, foto 0/1 in hotlink — licenza The Unlicense) |
 | `corso.js` | Contenuti del Corso Sistema METRA (pubblico solo per chi ha PRO) |
 | `media.js` | Foto esercizi + segnaposto + video YouTube |
 | `manifest.json`, `sw.js`, `icons/` | App installabile (PWA) e funzionamento offline |
-| `ex/` | Le 507 foto degli esercizi |
+| `ex/generic-1.jpg` | Immagine di fallback locale (le foto degli esercizi arrivano in hotlink dal Free Exercise DB) |
 | `firestore.rules` | Regole di sicurezza Firestore (pubbliche di natura: proteggono i dati) |
 | `firebase-config.example.js` | Modello VUOTO per lo sviluppo locale |
 | `.github/workflows/deploy-pages.yml` | Deploy automatico: genera la config dal Secret |
@@ -135,7 +134,7 @@ python3 -m http.server 8000   # oppure: npx serve .
 - **Attivazione**: l'utente crea l'account e inserisce un codice (`METRA-XXXX-XXXX`) nel pannello PRO. Il codice non è memorizzato nel sito in chiaro: `main.js` contiene solo gli **hash SHA-256** (`PRO_HASHES`); l'hash del codice digitato viene confrontato lì. Nessuno può ricostruire un codice leggendo il sorgente.
 - **Cosa sblocca**: il **Corso Sistema METRA** (10 moduli: metodo, anatomia, biomeccanica, ipertrofia, forza, periodizzazione, recupero, postura, nutrizione, scheda su misura — con quiz per modulo e **certificato** finale), lo **Spazio Personale** completo e la **sincronizzazione cloud** multi-dispositivo.
 - **Nuovi codici**: si generano offline con `generatore-codici-pro.html` (pacchetto privato, NON sul repository), poi si aggiunge il loro hash alla lista `PRO_HASHES` in `main.js` e si carica il file aggiornato.
-- **Monouso (v16)**: al primo riscatto valido il codice viene vincolato PERMANENTEMENTE all'account (`proCodes/{hash}` su Firestore, audit log incluso) e invalidato per tutti gli altri. Attenzione: la verifica locale via hash resta il fallback senza cloud.
+- **Monouso (v17)**: al primo riscatto valido il codice viene vincolato PERMANENTEMENTE all'account (`proCodes/{hash}` su Firestore, audit log incluso) e invalidato per tutti gli altri. Attenzione: la verifica locale via hash resta il fallback senza cloud.
 - **Revoca**: togli l'hash del codice dalla lista `PRO_HASHES`.
 
 ## Struttura del progetto
@@ -143,15 +142,14 @@ python3 -m http.server 8000   # oppure: npx serve .
 ```
 ├── index.html                  # Solo markup (UI)
 ├── style.css                   # Tutti gli stili (tema chiaro/scuro, mobile)
-├── exercises.js                # Database dei 400 esercizi FORMA (solo dati → window.FORMA_DB)
-├── freedb.js                   # Free Exercise DB yuhonas integrato (897 esercizi, foto 0/1) → window.FORMA_FREEDB
+├── freedb.js                   # UNICO database esercizi: Free Exercise DB yuhonas (897 esercizi, foto 0/1) → window.FORMA_FREEDB
 ├── corso.js                    # Contenuti del Corso Sistema METRA (10 moduli + quiz + fonti)
 ├── media.js                    # Foto esercizi in ex/ + segnaposto SVG + video YouTube
 ├── main.js                     # Tutta la logica: schede, dashboard, workout, PRO (PRO_HASHES), Firebase Cloud Sync
 ├── manifest.json               # Manifest PWA (app installabile)
 ├── sw.js                       # Service worker (funzionamento offline)
 ├── icons/                      # Icone PWA (192 / 512 / 512 maskable)
-├── ex/                         # Le 507 foto reali degli esercizi (400 numerate + 106 con nome + fallback)
+├── ex/generic-1.jpg            # Immagine di fallback (le foto esercizi arrivano in hotlink dal Free Exercise DB)
 ├── CREDITS-FOTO.txt            # Crediti fonti foto
 ├── firestore.rules             # Regole di sicurezza Firestore (da incollare in FASE 2)
 ├── firebase-config.example.js  # Modello per la config locale (da copiare)
