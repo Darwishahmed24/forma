@@ -5487,14 +5487,18 @@ window.FormaCloud = {
     return () => { try { un1(); un2(); } catch (e) {} };
   },
 
-  /* Chat permanente PT ↔ Allenato: chat/{convId} + msgs sottocollezione */
+  /* Chat permanente PT ↔ Allenato: chat/{convId} + msgs sottocollezione
+     v20 fix: niente getDoc preventivo (le regole lo negano per design: la
+     lettura richiede il doc ESISTENTE con gli users): setDoc merge è
+     idempotente — crea la conversazione se manca, altrimenti non tocca nulla
+     di sensato (users immutabili). Senza questo il PRIMO messaggio della chat
+     falliva con permission-denied perché il documento non nasceva mai. */
   async ensureChatConv(convId, users) {
     if (!(await formaCloudInit())) return;
-    const { doc, getDoc, setDoc } = formaCloudSDK.fs;
+    const { doc, setDoc } = formaCloudSDK.fs;
     const ref = doc(formaCloudSDK.db, 'chat', convId);
     try {
-      const snap = await getDoc(ref);
-      if (!snap.exists()) await setDoc(ref, { users, createdAt: new Date().toISOString() });
+      await setDoc(ref, { users, createdAt: new Date().toISOString() }, { merge: true });
     } catch (err) { console.warn('[FORMA] ensureChatConv:', err); }
   },
   async sendChatMsg(convId, msg) {
