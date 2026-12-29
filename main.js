@@ -6,13 +6,13 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
-   BUILD: v21 (2026-12-30) — piani 7gg/Start 20€, ruolo una volta sola,
-   fix chat PT (ensureChatConv), foto AI, orario chat leggibile.
+   BUILD: v23 (2026-12-30) — CHAT COACH↔ATLETA RIMOSSA + diagnostica regole
+   in-app sulla conferma collegamento, piani 7gg/Start 20€, ruolo una volta sola.
    Se questa riga NON compare in console (DevTools → Console → cerca
    "[FORMA] build"), il browser sta servendo una versione vecchia:
    ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
-console.log('[FORMA] build v21 (2026-12-30) — piani 7gg/Start, ruolo una volta sola, fix chat PT. Regole: pubblicare v20.1 in Console Firebase.');
+console.log('[FORMA] build v23 (2026-12-30) — chat rimossa + diagnostica regole nella conferma collegamento. Regole da pubblicare: v21.');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -4513,12 +4513,6 @@ function computeNotifs(){
   const links=st.clients||[];
   links.filter(l=>l.status==='pending'&&l.athlete===currentUid).forEach(l=>items.push({tipo:'🔗',txt:(l.coachName||'Un coach')+' chiede di collegarsi come allenatore',act:'linkbox'}));
   links.filter(l=>l.status==='active'&&l.athlete===currentUid&&l.scheda&&l.scheda.updated&&!l.scheda.applied).forEach(l=>items.push({tipo:'📥',txt:'Il coach '+(l.coachName||'')+' ha aggiornato la tua scheda',act:'linkbox'}));
-  links.filter(l=>l.status==='active').forEach(l=>{
-    const myRole=currentUid===l.coach?'coach':'athlete';
-    const other=myRole==='coach'?'athlete':'coach';
-    const myRead=myRole==='coach'?l.lastReadCoach:l.lastReadAthlete;
-    if(l.lastMsgBy===other&&l.lastMsgAt&&(!myRead||l.lastMsgAt>myRead))items.push({tipo:'💬',txt:'Nuovo messaggio da '+(myRole==='coach'?(l.athleteName||'atleta'):(l.coachName||'coach')),act:'chat:'+l.id});
-  });
   /* v18: esito "rifiutata" su una richiesta PRO — si segnala una volta sola */
   (window._cloudSubs||[]).forEach(s=>{
     if(s.status==='rifiutata'){
@@ -4571,12 +4565,6 @@ function notifAct(i){
   }
   else if(it.act==='pro-renew'){openSubDialog();}
   else if(it.act==='noop'){/* solo informativa */}
-  else if(it.act.startsWith('chat:')){
-    const id=it.act.slice(5);
-    const l=(st.clients||[]).find(x=>x.id===id); if(!l)return;
-    if(currentUid===l.coach){renderCoachPanel();const slot=$('#coach-chat-slot');if(slot)renderPTChat(slot,{id:convId(l.coach,l.athlete),coach:l.coach,athlete:l.athlete,athleteName:l.athleteName,coachName:l.coachName,lastReadCoach:l.lastReadCoach,lastReadAthlete:l.lastReadAthlete});document.querySelector('#progressi').scrollIntoView({behavior:'smooth'});}
-    else{document.querySelector('#pt-chat-box').scrollIntoView({behavior:'smooth'});renderPTChat(document.querySelector('#pt-chat'),{id:convId(l.coach,l.athlete),coach:l.coach,athlete:l.athlete,athleteName:l.athleteName,coachName:l.coachName,lastReadCoach:l.lastReadCoach,lastReadAthlete:l.lastReadAthlete});}
-  }
 }
 
 /* ---- Punto 8: Certificato verificabile ---- */
@@ -4761,6 +4749,60 @@ function renderRoleBanner(){
 }
 
 /* ---- ALLENATO: codice identificativo, richieste push, consensi ---- */
+/* v23: DIAGNOSTICA REGOLE eseguita DENTRO l'app. Prova su un documento
+   temporaneo le stesse scritture della conferma collegamento (create →
+   update → delete). Se una delle tre è negata, le regole pubblicate nella
+   Console NON sono aggiornate: l'app lo dice con il rimedio esatto. */
+async function diagLinkRules(){
+  if(!(window.FormaCloud&&window.FormaCloud.available()&&currentUid))return {ok:false,off:true};
+  const id='diag-'+currentUid;
+  const steps={create:false,update:false,delete:false,err:''};
+  try{
+    await window.FormaCloud.createLink(id,{coach:currentUid,athlete:currentUid,users:[currentUid],status:'diag',requestedBy:'diagnostica',createdAt:new Date().toISOString()});
+    steps.create=true;
+    await window.FormaCloud.saveLink(id,{status:'diag-ok',confirmedAt:new Date().toISOString()});
+    steps.update=true;
+    await window.FormaCloud.deleteLink(id);
+    steps.delete=true;
+  }catch(e){ steps.err=String(e.code||e.message||e); try{await window.FormaCloud.deleteLink(id);}catch(e2){} }
+  steps.ok=steps.create&&steps.update&&steps.delete;
+  return steps;
+}
+function showLinkDiag(d){
+  const dc=$('#dc');
+  const row=(ok,t)=>`<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--ln);padding:6px 0"><span>${t}</span><b style="color:${ok?'var(--ok)':'var(--hl)'}">${ok?'✅ permessa':'⛔ NEGATA'}</b></div>`;
+  let inner='';
+  if(d.off){
+    inner='<p class="mu">Cloud non attivo o account non collegato: la diagnostica richiede l\'accesso.</p>';
+  }else{
+    const rows=`<div class="pi-card" style="margin-top:10px">
+      ${row(d.create,'Creare un documento di collegamento')}
+      ${row(d.update,'Aggiornarlo (la scrittura di «Confermo il collegamento»)')}
+      ${row(d.delete,'Cancellarlo (revoca/pulizia)')}
+    </div>`;
+    const verdict=d.ok
+      ?'<p style="margin-top:10px"><b style="color:var(--ok)">✅ Le regole sono a posto.</b> Se la conferma aveva dato errore era un problema temporaneo: riprova ora il pulsante «Confermo il collegamento».</p>'
+      :`<div class="pi-card" style="margin-top:10px;border-color:var(--hl)">
+        <b style="color:var(--hl)">⛔ Le regole pubblicate nella Console NON sono aggiornate.</b><br>
+        <span class="mu">Errore tecnico: ${esc(d.err||'permission-denied')}</span><br><br>
+        <b>Rimedio (2 minuti, una volta sola):</b>
+        <ol style="line-height:1.7;margin:8px 0 0;padding-left:20px">
+          <li>Apri <b>Console Firebase</b> → <b>Firestore Database</b> → scheda <b>Rules</b></li>
+          <li><b>Cancella tutto</b> quello che c'è nell'editor</li>
+          <li>Incolla TUTTO il contenuto del file <b>firestore.rules</b> (v21) del pacchetto</li>
+          <li>Premi <b>Pubblica</b> e attendi il salvataggio</li>
+          <li>Torna qui e ripremi <b>«Confermo il collegamento»</b></li>
+        </ol>
+        <p class="mu" style="margin-top:8px">Come verificare di aver pubblicato la versione giusta: in cima all'editor delle regole, alla riga 2, deve leggersi <b>«FORMA 400 (v21)»</b>.</p>
+      </div>`;
+    inner='<p class="mu" style="margin:6px 0 0">Risultato del test eseguito ADESSO dal tuo account sulle regole pubblicate in Console:</p>'+rows+verdict;
+  }
+  dc.innerHTML=`<button class="x" data-close aria-label="Chiudi">✕</button>
+    <h2 style="padding-right:40px">🔍 Diagnostica regole Firestore</h2>
+    ${inner}
+    <div style="margin-top:12px"><button class="btn" data-close style="width:100%;justify-content:center">Ho capito</button></div>`;
+  $('#dlg').showModal();
+}
 function genLinkCode(){
   const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let c='FM-';for(let i=0;i<6;i++)c+=CH[Math.floor(Math.random()*CH.length)];
@@ -4784,30 +4826,15 @@ function renderLinkBox(){
   if(!box||!body)return;
   const show=(st.role==='allenato'&&currentUser);
   box.style.display=show?'grid':'none';
-  /* Chat PT<->Allenato: visibile SOLO con un collegamento attivo autorizzato */
-  const chatBox=$('#pt-chat-box'),chatEl=$('#pt-chat');
-  const activeAll=(st.clients||[]).filter(l=>l.status==='active'&&l.athlete===currentUid);
-  const actChat=activeAll.find(l=>l.consenso&&l.consenso.chat);
-  if(chatBox){
-    const showChat=show&&!!actChat;
-    chatBox.style.display=showChat?'grid':'none';
-    if(showChat){
-      if(chatEl.dataset.rendered!==actChat.id){
-        chatEl.dataset.rendered=actChat.id;
-        renderPTChat(chatEl,{id:convId(actChat.coach,actChat.athlete),coach:actChat.coach,athlete:actChat.athlete,athleteName:actChat.athleteName,coachName:actChat.coachName,lastReadCoach:actChat.lastReadCoach,lastReadAthlete:actChat.lastReadAthlete});
-      }
-    }else{
-      delete chatEl.dataset.rendered;
-      stopPTChat();
-    }
-  }
-  if(!show){delete (chatEl||{}).dataset?.rendered;stopPTChat();return;}
+  /* v22: la chat coach↔atleta è stata RIMOSSA dall'app (richiesta gestore).
+     Restano: richiesta di collegamento, consensi, telemetria, scheda coach. */
+  if(!show)return;
   const code=st.linkCode||'—';
   const links=st.clients||[];
   const pending=links.filter(l=>l.status==='pending'&&l.athlete===currentUid);
   const active=links.filter(l=>l.status==='active'&&l.athlete===currentUid);
   body.innerHTML=`
-    <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button></div>
+    <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button><button class="chip" id="link-diag-btn" style="font-size:12px;color:var(--pri)" title="Prova dal vivo le regole Firestore: ti dice subito se la Console è aggiornata">🔍 Verifica regole</button></div>
     ${pending.map(l=>`
       <div class="link-req">
         <div>🔔 <b>${esc(l.coachName||'Un coach')}</b> ha chiesto di collegarsi al tuo profilo come allenatore.</div>
@@ -4815,7 +4842,6 @@ function renderLinkBox(){
           <b style="font-size:13px">Autorizzazioni (privacy/GDPR — decidi tu, per ogni monitoraggio):</b>
           <label><input type="checkbox" data-cons="accessi" checked><span>📅 Accessi e durata delle sessioni</span></label>
           <label><input type="checkbox" data-cons="azioni" checked><span>🛠 Azioni puntuali sul sito (esercizi aperti, schede modificate, test tentati, completamenti)</span></label>
-          <label><input type="checkbox" data-cons="chat" checked><span>💬 Chat coach↔atleta</span></label>
           <label><input type="checkbox" data-cons="report" checked><span>📊 Report settimanale (sessioni, tonnellaggio, ultima pesata)</span></label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4850,7 +4876,7 @@ function renderCoachPanel(){
   wrap.innerHTML=`
     <div class="coach-bar">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div><h3 style="margin:0">🎯 Dashboard Coach</h3><p class="mu" style="margin:2px 0 0;font-size:13px">Selettore clienti, schede, log attività e chat (solo clienti collegati con consenso)</p></div>
+        <div><h3 style="margin:0">🎯 Dashboard Coach</h3><p class="mu" style="margin:2px 0 0;font-size:13px">Selettore clienti, schede, log attività e report (solo clienti collegati con consenso)</p></div>
         <button class="btn" id="coach-add-btn" style="padding:8px 16px;font-size:13px">+ Aggiungi cliente</button>
       </div>
       ${(st.coachTemplates||[]).length||true?`<div class="coach-sel">
@@ -4874,7 +4900,6 @@ function coachClientHTML(l){
       <b>${esc(l.athleteName||'Cliente')}</b>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn" style="padding:7px 14px;font-size:13px" data-coach-open="${l.id}">✏️ Modifica scheda</button>
-        ${cons.chat?`<button class="chip" data-coach-chat="${l.id}">💬 Chat</button>`:''}
         <button class="chip" data-coach-revoke="${l.id}" style="color:var(--hl)">✕ Revoca</button>
       </div>
     </div>
@@ -4887,7 +4912,6 @@ function coachClientHTML(l){
         ${logs.length?logs.map(e=>`<div class="log-item"><span>${esc({accesso:'🔑',sessione:'⏱',openEx:'📖',schedaMod:'✏️',gen:'⚡',addEx:'➕',testCorso:'📝',completamento:'🏆',logout:'🚪'}[e.tipo]||'•')} ${esc(e.det||e.tipo)}</span><span class="mu">${e.t?new Date(e.t).toLocaleString('it-IT'):'—'}</span></div>`).join(''):'<div class="mu" style="font-size:12px">Nessun evento ricevuto ancora (l\'atleta li sincronizza automaticamente con i consensi attivi).</div>'}
       </div>
     </div>`:'<p class="mu" style="font-size:12.5px">🔒 L\'atleta non ha concesso l\'autorizzazione ai log: non ricevi telemetria.</p>'}
-    <div id="coach-chat-slot"></div>
   </div>`;
 }
 async function coachAddClient(){
@@ -5151,14 +5175,11 @@ document.addEventListener('click',ev=>{
   else if(g('#coach-add-btn')){coachAddClient();}
   else if(x=g('[data-coach-sel]')){selClient=x.dataset.coachSel;renderCoachPanel();}
   else if(x=g('[data-coach-open]')){openClientScheda(x.dataset.coachOpen);}
-  else if(x=g('[data-coach-chat]')){
-    const l=(st.clients||[]).find(c=>c.id===x.dataset.coachChat);
-    if(l){const slot=$('#coach-chat-slot');renderPTChat(slot,{id:convId(l.coach,l.athlete),coach:l.coach,athlete:l.athlete,athleteName:l.athleteName,coachName:l.coachName,lastReadCoach:l.lastReadCoach,lastReadAthlete:l.lastReadAthlete});}
-  }
   else if(x=g('[data-coach-revoke]')){coachRevoke(x.dataset.coachRevoke);}
   else if(g('[data-coach-close]')){closeClientScheda();}
   /* Allenato */
   else if(g('#link-copy-code')){try{navigator.clipboard.writeText(st.linkCode).then(()=>toast('📋 Codice copiato: invialo al tuo allenatore!'));}catch(e){toast('Codice: '+st.linkCode);}}
+  else if(g('#link-diag-btn')){(async()=>{const b=document.getElementById('link-diag-btn');if(b){b.disabled=true;b.textContent='⏳ Verifica…';}const d=await diagLinkRules();if(b){b.disabled=false;b.textContent='🔍 Verifica regole';}showLinkDiag(d);})();}
   else if(x=g('[data-link-confirm]')){
     const id=x.dataset.linkConfirm;
     /* v20 fix: i consensi si leggono SOLO dal blocco della richiesta cliccata
@@ -5168,7 +5189,13 @@ document.addEventListener('click',ev=>{
     if(!window.FormaCloud||!window.FormaCloud.available())return toast('Serve il cloud attivo');
     window.FormaCloud.saveLink(id,{status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false})
       .then(()=>{toast('🤝 Collegamento attivato con le autorizzazioni scelte');track('link','collegamento confermato');renderLinkBox();})
-      .catch(e=>toast('⚠️ '+String(e.message||e).slice(0,50)));
+      .catch(async e=>{
+        const c=String(e.code||e.message||e);
+        /* v23: in caso di permission-denied NON si lascia l'utente a tentativi:
+           l'app esegue la diagnostica e mostra il rimedio esatto */
+        if(/permission-denied|insufficient/i.test(c)){showLinkDiag(await diagLinkRules());}
+        else toast('⚠️ '+c.slice(0,60));
+      });
   }
   else if(x=g('[data-link-reject]')){
     const id=x.dataset.linkReject;

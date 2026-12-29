@@ -403,18 +403,6 @@
         <div id="link-body"></div>
       </div>
 
-      <!-- CHAT PERMANENTE PT <-> ALLENATO -->
-      <div class="cf" id="pt-chat-box" style="display:none;margin-top:22px;gap:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-          <div>
-            <h3>💬 Chat con il tuo allenatore</h3>
-            <p class="mu" style="margin:2px 0 0">Canale dedicato e persistente con il coach collegato (stato di lettura incluso). Anche questa chat è monitorata con data/ora.</p>
-          </div>
-          <span class="tg" id="pt-chat-badge" style="display:none;background:var(--hl);color:#fff;font-weight:700;margin:0"></span>
-        </div>
-        <div id="pt-chat"></div>
-      </div>
-
       <!-- CALENDARIO DI RINTRACCIAMENTO -->
       <div class="cf" id="calendario" style="margin-top:22px;gap:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -732,7 +720,6 @@
             <li><b>Account</b> — indirizzo email e nome utente scelto (o profilo Google): servono per creare e ritrovare il tuo spazio su ogni dispositivo.</li>
             <li><b>Dati di allenamento che inserisci tu</b> — schede, esercizi, serie e carichi, pesate, misurazioni, storico sessioni, massimali (1RM), preferenze dieta, note. Restano nel tuo documento personale su Firestore.</li>
             <li><b>Chat AI</b> — ogni messaggio è salvato con <b>data e ora</b>; al logout la conversazione si azzera e finisce nello storico laterale, <b>eliminato automaticamente dopo 30 giorni</b> (eliminabile anche subito con il pulsante dedicato).</li>
-            <li><b>Chat coach ↔ atleta</b> — messaggi con data/ora, consultabili solo dai due account collegati.</li>
             <li><b>Telemetria per il coach</b> — accessi, durata sessioni, azioni sul sito (esercizi aperti, schede modificate, test tentati, completamenti): viene condivisa col coach <b>SOLO per le categorie che l'allenato autorizza esplicitamente</b> al momento del collegamento, e cessa alla revoca.</li>
             <li><b>Codici PRO</b> — memorizzati solo come hash; al riscatto il codice è vincolato all'account con audit log (data e account).</li>
             <li><b>Codice di verifica email</b> — generato a ogni registrazione; nel tuo profilo esiste solo come hash illeggibile, e il documento di invio è riservato all'amministratore.</li>
@@ -746,7 +733,7 @@
           <ul>
             <li><b>Fornire il servizio</b> che hai richiesto creando l'account: schede, progressi, corso, area personale — <i>base giuridica: esecuzione del contratto (art. 6.1.b GDPR)</i>.</li>
             <li><b>Verificare l'email e consegnarti codici e comunicazioni di servizio</b> — <i>esecuzione del contratto</i>.</li>
-            <li><b>Monitoraggi per il coach</b> (accessi, azioni, chat) — <i>consenso esplicito e revocabile (art. 6.1.a)</i>: nessun consenso, nessun dato condiviso.</li>
+            <li><b>Monitoraggi per il coach</b> (accessi, azioni sul sito, report settimanale) — <i>consenso esplicito e revocabile (art. 6.1.a)</i>: nessun consenso, nessun dato condiviso.</li>
             <li><b>Sicurezza del servizio e anti-abuso</b> (test del corso, codici monouso) — <i>legittimo interesse (art. 6.1.f)</i>.</li>
           </ul>
         </div>
