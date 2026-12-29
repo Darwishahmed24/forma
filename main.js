@@ -6,7 +6,13 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
+   BUILD: v21 (2026-12-30) — piani 7gg/Start 20€, ruolo una volta sola,
+   fix chat PT (ensureChatConv), foto AI, orario chat leggibile.
+   Se questa riga NON compare in console (DevTools → Console → cerca
+   "[FORMA] build"), il browser sta servendo una versione vecchia:
+   ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
+console.log('[FORMA] build v21 (2026-12-30) — piani 7gg/Start, ruolo una volta sola, fix chat PT. Regole: pubblicare v20.1 in Console Firebase.');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
