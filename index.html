@@ -46,11 +46,11 @@
           <div>
             <a href="#metodo" class="nav-pro">⭐ Corso METRA</a>
             <a href="#store">🛒 Store Online</a>
-            <a href="#" id="nav-onboard-link">🎓 Ruolo & Abbonamento</a>
+            <a href="#privacy">📜 Normativa privacy & dati</a>
           </div>
         </div>
       </details>
-      <a href="#store" class="nav-store">🛒 Store <span class="wip-badge">In elaborazione</span></a>
+      <a href="#store" class="nav-store">🛒 Store</a>
       <div class="nav-profile">
         <details class="navg prof" id="nav-prof">
           <summary id="nav-prof-summary">👤 Profilo</summary>
@@ -59,6 +59,7 @@
               <a href="#" id="np-login">🔒 Accedi</a>
               <a href="#" id="np-register">✨ Registrati (scegli il ruolo)</a>
               <a href="#" id="np-pro">⭐ Attiva PRO con un codice</a>
+              <a href="#privacy">📜 Normativa privacy & dati</a>
             </div>
             <div id="np-user" style="display:none">
               <div class="np-name" id="np-name">—</div>
@@ -67,6 +68,7 @@
               <a href="#" id="np-export">💾 Esporta profilo (.json)</a>
               <a href="#" id="np-import">📂 Importa profilo</a>
               <a href="#" id="np-onboard">🎓 Ruolo & Abbonamento</a>
+              <a href="#privacy">📜 Normativa privacy & dati</a>
               <hr>
               <a href="#" id="np-theme">🌓 Tema chiaro/scuro</a>
               <a href="#" id="logout-btn" class="np-logout">🚪 Esci dall'account</a>
@@ -571,10 +573,6 @@
         </div>
         <button class="chip" id="ai-clear" style="font-size:12px;padding:5px 12px">Pulisci chat</button>
       </div>
-      <details class="ai-disclaimer" id="ai-disclaimer">
-        <summary>⚠️ Chat monitorata — regole e privacy (clicca per i dettagli)</summary>
-        <div style="margin-top:8px">Ogni messaggio viene salvato con <b>data e ora</b>. Al <b>logout</b> la conversazione si azzera e finisce nello <b>storico laterale</b>, eliminato <b>automaticamente dopo 30 giorni</b>. L'AI può proporre modifiche a scheda e profilo: vengono applicate solo con il pulsante <b>✅ Applica ora</b>, dopo la tua conferma esplicita.</div>
-      </details>
       <div class="ai-msgs" id="ai-msgs">
         <div class="msg bot">Ciao! Sono l'assistente di base di FORMA 400. Posso fornirti informazioni generiche su esercizi, progressioni e calcolatori.
 
@@ -663,6 +661,99 @@
   </div>
 </section>
 
+<!-- SEZIONE 13: NORMATIVA PRIVACY & TRATTAMENTO DEI DATI -->
+<section id="privacy">
+  <div class="w">
+    <h2>13. Normativa Privacy &amp; Trattamento dei Dati</h2>
+    <p class="mu">Informativa ai sensi del Regolamento UE 2016/679 (GDPR) — versione del 29/12/2026. Questa pagina spiega, in modo semplice e completo, quali dati trattiamo, perché, per quanto tempo e quali diritti hai.</p>
+    <div class="cf" style="gap:18px">
+      <div class="pi-grid">
+        <div class="pi-card"><b>Titolare del trattamento:</b> Ahmed Darwish — email: <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri)">darwishsj26@gmail.com</a></div>
+        <div class="pi-card"><b>Servizio:</b> FORMA 400 / Sistema METRA (generatore schede, libreria esercizi, corso, coach e atleti collegati)</div>
+        <div class="pi-card"><b>Niente tracciamento nascosto:</b> nessuna pubblicità, nessun cookie di tracking, nessuna vendita di dati a terzi</div>
+      </div>
+
+      <div>
+        <h4>1) Quali dati trattiamo</h4>
+        <div class="punti">
+          <ul>
+            <li><b>Account</b> — indirizzo email e nome utente scelto (o profilo Google): servono per creare e ritrovare il tuo spazio su ogni dispositivo.</li>
+            <li><b>Dati di allenamento che inserisci tu</b> — schede, esercizi, serie e carichi, pesate, misurazioni, storico sessioni, massimali (1RM), preferenze dieta, note. Restano nel tuo documento personale su Firestore.</li>
+            <li><b>Chat AI</b> — ogni messaggio è salvato con <b>data e ora</b>; al logout la conversazione si azzera e finisce nello storico laterale, <b>eliminato automaticamente dopo 30 giorni</b> (eliminabile anche subito con il pulsante dedicato).</li>
+            <li><b>Chat coach ↔ atleta</b> — messaggi con data/ora, consultabili solo dai due account collegati.</li>
+            <li><b>Telemetria per il coach</b> — accessi, durata sessioni, azioni sul sito (esercizi aperti, schede modificate, test tentati, completamenti): viene condivisa col coach <b>SOLO per le categorie che l'allenato autorizza esplicitamente</b> al momento del collegamento, e cessa alla revoca.</li>
+            <li><b>Codici PRO</b> — memorizzati solo come hash; al riscatto il codice è vincolato all'account con audit log (data e account).</li>
+            <li><b>Codice di verifica email</b> — generato a ogni registrazione; nel tuo profilo esiste solo come hash illeggibile, e il documento di invio è riservato all'amministratore.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h4>2) Perché li trattiamo (finalità e base giuridica)</h4>
+        <div class="punti">
+          <ul>
+            <li><b>Fornire il servizio</b> che hai richiesto creando l'account: schede, progressi, corso, area personale — <i>base giuridica: esecuzione del contratto (art. 6.1.b GDPR)</i>.</li>
+            <li><b>Verificare l'email e consegnarti codici e comunicazioni di servizio</b> — <i>esecuzione del contratto</i>.</li>
+            <li><b>Monitoraggi per il coach</b> (accessi, azioni, chat) — <i>consenso esplicito e revocabile (art. 6.1.a)</i>: nessun consenso, nessun dato condiviso.</li>
+            <li><b>Sicurezza del servizio e anti-abuso</b> (test del corso, codici monouso) — <i>legittimo interesse (art. 6.1.f)</i>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h4>3) Dove vivono i dati e con chi vengono condivisi</h4>
+        <div class="punti">
+          <ul>
+            <li><b>Google Firebase</b> (Authentication + Firestore): credenziali e dati del tuo profilo, protetti da regole che consentono l'accesso solo al proprietario dell'account e, per i collegamenti, solo ai due partecipanti.</li>
+            <li><b>EmailJS</b>: usato esclusivamente per inviarti l'email col codice di verifica (indirizzo, nome utente e codice; nessun altro dato).</li>
+            <li><b>Google Gemini</b>: solo se attivi l'AI avanzata — le richieste partono dal tuo browser con la <i>tua</i> API key verso i server Google; il titolare non vede né archivia queste conversazioni.</li>
+            <li><b>Nessun altro destinatario</b>: i dati non sono ceduti né usati per pubblicità o profilazione.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h4>4) Per quanto tempo conserviamo i dati</h4>
+        <div class="punti">
+          <ul>
+            <li><b>Dati dell'account</b> — finché l'account resta attivo; l'eliminazione avviene su tua richiesta scritta al titolare (vedi Diritti).</li>
+            <li><b>Conversazioni AI</b> — <b>30 giorni</b> dal logout, poi eliminazione automatica.</li>
+            <li><b>Collegamenti coach↔atleta</b> — finché attivi; alla revoca cessano permessi e sincronizzazione dei log.</li>
+            <li><b>Documenti di verifica email</b> — eliminati al termine della verifica; i codici scadono dopo 15 minuti.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h4>5) I tuoi diritti</h4>
+        <p class="mu" style="margin:0 0 8px">Puoi esercitare in qualsiasi momento, scrivendo a <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri);font-weight:700">darwishsj26@gmail.com</a>:</p>
+        <div class="chips">
+          <span class="tg">👁 Accesso ai dati</span>
+          <span class="tg">✏️ Rettifica</span>
+          <span class="tg">🗑 Cancellazione (oblio)</span>
+          <span class="tg">📦 Portabilità</span>
+          <span class="tg">⏸ Limitazione</span>
+          <span class="tg">🚫 Opposizione</span>
+          <span class="tg">⚖️ Reclamo al Garante</span>
+        </div>
+        <p class="mu" style="margin:10px 0 0">La <b>portabilità</b> è già integrata nell'app: dal blocco Profilo → "Esporta profilo (.json)" scarichi tutti i tuoi dati in un file leggibile. La <b>cancellazione</b> rimuove il documento dati e l'account su richiesta. Puoi revocare in ogni momento i consensi al coach (Area Personale → Collegamento allenatore → Revoca). Per i reclami: <a href="https://www.garanteprivacy.it" target="_blank" rel="noopener" style="color:var(--pri)">Garante per la protezione dei dati personali</a>.</p>
+      </div>
+
+      <div>
+        <h4>6) Sicurezza, minori e aggiornamenti</h4>
+        <div class="punti">
+          <ul>
+            <li><b>Sicurezza</b> — autenticazione gestita da Firebase, regole Firestore per utente, codici PRO solo in forma di hash, codici di verifica mai leggibili dai client.</li>
+            <li><b>Minori</b> — il servizio non è rivolto a minori di 14 anni; per account di minori è richiesto il consenso dei genitori (scrivi al titolare).</li>
+            <li><b>Aggiornamenti</b> — eventuali modifiche a questa informativa vengono pubblicate in questa pagina con nuova data di versione; le modifiche rilevanti verranno segnalate nel sito.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="fonte">📜 Informativa redatta in forma semplificata ai sensi del Regolamento UE 2016/679 (GDPR) e della normativa italiana (D. Lgs. 196/2003 e ss. mm.). Ultimo aggiornamento: 29/12/2026.</p>
+    </div>
+  </div>
+</section>
+
 <div id="timer-box" role="region" aria-label="Timer recupero">
   <div>
     <div style="font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.05em">Recupero</div>
@@ -674,7 +765,7 @@
   </div>
 </div>
 
-<footer>FORMA 400 offre indicazioni generali di allenamento e benessere a scopo educativo. Prima di iniziare un nuovo programma consulta un medico o un professionista qualificato.<br><span style="font-size:12px;opacity:.8">La libreria integra il <b>Free Exercise DB</b> di yuhonas (GitHub), licenza "The Unlicense" (pubblico dominio): foto 0/1 e descrizioni originali servite dal repository ufficiale.</span></footer>
+<footer>FORMA 400 offre indicazioni generali di allenamento e benessere a scopo educativo. Prima di iniziare un nuovo programma consulta un medico o un professionista qualificato. <a href="#privacy" style="color:var(--pri);font-weight:700">📜 Normativa privacy &amp; trattamento dei dati</a> — titolare Ahmed Darwish (<a href="mailto:darwishsj26@gmail.com" style="color:var(--pri)">darwishsj26@gmail.com</a>).<br><span style="font-size:12px;opacity:.8">La libreria integra il <b>Free Exercise DB</b> di yuhonas (GitHub), licenza "The Unlicense" (pubblico dominio): foto 0/1 e descrizioni originali servite dal repository ufficiale.</span></footer>
 <dialog id="auth-dlg" style="max-width:440px">
   <div id="auth-dc" style="padding:26px;position:relative">
     <button class="x" id="auth-close" aria-label="Chiudi">✕</button>
@@ -686,8 +777,9 @@
       <button type="button" class="chip" id="tab-reg">Registrati</button>
     </div>
     <form class="auth-form" id="auth-form">
-      <label>Email o username<input type="text" id="auth-user" required placeholder="es. mario.rossi@gmail.com" autocomplete="username"></label>
-      <label>Password / PIN<input type="password" id="auth-pass" required placeholder="••••••••" autocomplete="current-password"></label>
+      <label>La tua email<input type="email" id="auth-user" required placeholder="es. mario.rossi@gmail.com" autocomplete="email"></label>
+      <label>Password<input type="password" id="auth-pass" required placeholder="••••••••" autocomplete="current-password"></label>
+      <div id="forgot-wrap" style="display:none;text-align:right"><a href="#" id="forgot-link" style="font-size:12.5px;color:var(--pri);font-weight:700;text-decoration:none">🔒 Password dimenticata?</a></div>
       <div id="auth-role-wrap" style="display:none">
         <label style="font-size:13px;font-weight:700;display:block;margin-bottom:4px">🎯 Chi sei? Scegli il tuo ruolo (potrai cambiarlo nel tuo Profilo)</label>
         <div class="chips" id="auth-role-chips">
@@ -711,7 +803,7 @@
           </svg>
           Continua con Google
         </button>
-        <p class="mu" style="font-size:11px;text-align:center;margin:8px 0 0">Google o email/password portano allo stesso spazio: i dati sono salvati su cloud e sincronizzati su tutti i tuoi dispositivi.</p>
+        <p class="mu" style="font-size:11px;text-align:center;margin:8px 0 0">Serve una email reale e valida: il codice di verifica e il codice PRO arrivano via email. Google o email/password portano allo stesso spazio.</p>
       </div>
       <div style="border-top:1px solid var(--ln);margin-top:6px;padding-top:12px;text-align:center">
         <button type="button" class="chip" id="dlg-imp-profile-btn" style="width:100%;justify-content:center;padding:8px 12px">📂 Importa backup profilo completo (.json)</button>
@@ -792,6 +884,7 @@
 
 <!-- MODALITÀ ALLENAMENTO (schermo intero) -->
 <div id="workout-mode" role="region" aria-label="Modalità allenamento">
+  <p class="mu" style="max-width:640px;margin:0 auto 8px;text-align:center;font-size:11.5px">ℹ️ I segnali interni abbassano automaticamente i media di questa pagina (ducking). Le app musicali esterne (Spotify ecc.) non sono controllabili dal browser: su Android il sistema le abbassa da solo, su iOS regola il volume a mano.</p>
   <div class="wo-top">
     <b>🏋️ Modalità Allenamento</b>
     <div style="display:flex;gap:8px">

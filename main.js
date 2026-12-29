@@ -64,9 +64,33 @@ const FORMA_MEDIA=(typeof window!=='undefined'&&window.FORMA_MEDIA)||{photo:()=>
 
 const EX=[];
 const FREEDB=(typeof window!=='undefined'&&Array.isArray(window.FORMA_FREEDB))?window.FORMA_FREEDB:[];
+/* v17 fix (12.9): consigli ed errori comuni per PATTERN di movimento — così
+   anche gli 897 esercizi del Free Exercise DB (che non li hanno) mostrano
+   consigli del coach ed errori comuni agli utenti PRO. */
+const PATTERN_TIPS={
+  squat:{t:'Spingi con i talloni e tieni le ginocchia in linea con le punte: busto alto e core in tensione per tutta la discesa.',r:'Ginocchia che cedono verso l\'interno o talloni che si staccano: riduci il carico finché l\'allineamento resta stabile.'},
+  lunge:{t:'Passo lungo e busto verticale: spingi con la gamba anteriore mantenendo il peso sul tallone.',r:'Passo troppo corto che carica la rotula, o ginocchio posteriore che sbatte a terra.'},
+  hinge:{t:'Cerniera dell\'anca: il bacino va indietro, la schiena resta neutra e il carico scorre vicino alle gambe.',r:'Schiena arrotondata: scendi solo finché riesci a mantenere la colonna neutra.'},
+  push:{t:'Gomiti a ~45° dal busto, scapole stabilizzate e corpo in linea: scendi controllato e spingi a tutta estensione.',r:'Bacino che cede o gomiti che si aprono completamente ai lati.'},
+  pull:{t:'Parti dalle scapole (ritrazione prima del gomito), guida i gomiti verso il basso/dietro e controlla il ritorno.',r:'Tirare solo con le braccia o usare slancio: riduci il carico e privilegia il controllo.'},
+  press:{t:'Core in tensione e polsi allineati: il percorso del carico resta stabile sopra petto o testa.',r:'Iperestendere la schiena o far viaggiare il carico fuori dall\'allineamento articolare.'},
+  curl:{t:'Gomiti fermi vicino al busto: muove solo l\'avambraccio, con discesa controllata.',r:'Slancio con il busto o gomiti che viaggiano in avanti.'},
+  legext:{t:'Estendi fino alla massima contrazione senza slanciare il peso e torna controllato.',r:'Schiena che si stacca dallo schienale o slancio iniziale.'},
+  legcurl:{t:'Punte a martello e bacino fermo: fletti fino al massimo range controllato.',r:'Sollevare i fianchi dalla panca per guadagnare range.'},
+  calf:{t:'Range completo: allungamento profondo in basso e pausa di un secondo in contrazione.',r:'Rimbalzi veloci con range parziale: elimina lo slancio tendineo.'},
+  crunch:{t:'Arrotola il busto (non tirare il collo) e scendi solo a ¾ mantenendo la tensione.',r:'Tirare il collo con le mani o sollevarsi con slancio.'},
+  plank:{t:'Corpo in linea retta, glutei e addome contratti, respirazione regolare.',r:'Bacino che cede o schiena iperestesa: riduci il tempo e mantieni qualità.'},
+  raise:{t:'Muove solo l\'articolazione coinvolta (spalla/anca), con pausa in contrazione e discesa controllata.',r:'Usare slancio del busto o carichi che trascinano la tecnica.'},
+  mobility:{t:'Respira e allunga nella direzione del movimento: mai dolore articolare, solo tensione muscolare.',r:'Forzare il range con rimbalzi o lavorare su dolori acuti.'},
+  cardio:{t:'Mantieni il ritmo pianificato (zona target) e una cadenza regolare per tutta la durata.',r:'Partire troppo veloce: gestisci l\'intensità sul finale.'},
+  other:{t:'Stabilizza prima, muovi poi: cerca il range che controlli con tecnica pulita.',r:'Aumentare il carico prima di avere tecnica e range stabili.'}
+};
 FREEDB.forEach((f,k)=>{
   if(!f||!f.n)return;
   f.i=EX.length;
+  const PT=PATTERN_TIPS[f.p]||PATTERN_TIPS.other;
+  if(!f.t)f.t=PT.t;
+  if(!f.r)f.r=PT.r;
   EX.push(f);
 });
 
@@ -431,18 +455,29 @@ function renderObVerify(){
   const mv=$('#ob-verify-mail'); if(mv)mv.textContent=AZIENDA_EMAIL;
   const el=$('#ob-verify-status'); if(!el)return;
   const cloud=window.FormaCloud&&window.FormaCloud.available();
-  el.innerHTML=v.hash&&v.exp>Date.now()
-    ?`⏳ Codice inviato alla richiesta: controlla la tua casella di posta (mittente <b>${esc(AZIENDA_EMAIL)}</b>, controlla anche lo spam) e inserisci qui il codice a 6 cifre. Scadenza: ${new Date(v.exp).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}.`
-    :'📧 Genera la richiesta di verifica: riceverai dall\'email aziendale un codice a 6 cifre da inserire qui.';
+  const auto=isEmailJsConfigured();
+  if(v.hash&&v.exp>Date.now()){
+    const dest=v.email||(cloudEmail||currentUser||'');
+    el.innerHTML=(auto
+      ?'📨 <b>Codice inviato automaticamente</b> a <b>'+esc(dest)+'</b> (mittente: '+esc(AZIENDA_EMAIL)+').'
+      :'⏳ Richiesta inviata al gestore: il codice arriva dall\'indirizzo <b>'+esc(AZIENDA_EMAIL)+'</b>.')
+      +' Inseriscilo qui sotto — scade alle '+new Date(v.exp).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'. Controlla anche lo spam.';
+  }else{
+    el.innerHTML='📧 Premi <b>Genera / rinvia richiesta</b>: il codice a 6 cifre viene inviato alla tua email registrata'+(auto?' automaticamente.':' (modalità di riserva: richiesta al gestore).');
+  }
   const local=$('#ob-verify-local');
-  if(local)local.style.display=(!cloud&&v.localCode)?'block':'none';
-  if(local&&v.localCode)local.innerHTML=`<b>Modalità locale (cloud non configurato):</b> codice di verifica = <b style="font-size:20px;letter-spacing:.2em;color:var(--pri)">${esc(v.localCode)}</b>`;
+  if(local)local.style.display=(!cloud&&!auto&&v.localCode)?'block':'none';
+  if(local&&v.localCode)local.innerHTML=`<b>Modalità locale (invio email non configurato):</b> codice di verifica = <b style="font-size:20px;letter-spacing:.2em;color:var(--pri)">${esc(v.localCode)}</b>`;
 }
 function startEmailVerification(){
   if(!currentUser)return toast('Crea prima l\'account: il codice viene legato alla tua email');
   const code=String(Math.floor(100000+Math.random()*900000));
   const exp=Date.now()+15*60*1000;
-  st.verification={done:false,hash:sha256hex(code),exp,attempts:0,localCode:code};
+  const toEmail=cloudEmail||currentUser;
+  st.verification={done:false,hash:sha256hex(code),exp,attempts:0,email:toEmail};
+  /* Modalità locale (nessun invio possibile): mostra il codice a schermo
+     per poter provare il flusso offline. */
+  if(!isEmailJsConfigured()&&!(window.FormaCloud&&window.FormaCloud.available()))st.verification.localCode=code;
   save();
   /* Documento per l'amministratore (sola lettura da Console Firebase, fuori
      dalle regole client): contiene il codice da inviare dall'email aziendale.
@@ -450,16 +485,22 @@ function startEmailVerification(){
      non è leggibile da nessuno (nel profilo esiste solo l'hash). */
   if(window.FormaCloud&&window.FormaCloud.available()){
     window.FormaCloud.createVerification(currentUid,{code,email:cloudEmail||currentUser,username:currentUser,exp:new Date(exp).toISOString(),createdAt:new Date().toISOString()})
-      .then(()=>toast('📨 Codice di verifica registrato sul cloud: l\'amministratore lo legge nella raccolta "verifications"'))
-      .catch(e=>{
-        console.warn('[FORMA] createVerification:',e);
-        toast('⚠️ Codice NON registrato sul cloud (regole Firestore?): pubblica le regole v17 e ripremi "Genera / rinvia richiesta". Dettagli in console (F12).');
-      });
+      .catch(e=>console.warn('[FORMA] createVerification (audit):',e));
   }
   renderObVerify();
-  /* Email di richiesta al gestore: lui risponde dall'indirizzo aziendale col codice */
-  window.location.href=buildVerificationUrl();
-  toast('📧 Richiesta di verifica preparata: attendi il codice dall\'email aziendale');
+  /* Invio AUTOMATICO alla mail registrata (mittente aziendale via EmailJS) */
+  sendVerificationEmail(code,exp,toEmail).then(res=>{
+    if(res.ok){
+      toast('📧 Codice inviato automaticamente a '+toEmail);
+      renderObVerify();
+    }else if(res.reason==='noconfig'){
+      /* Modalità di riserva: richiesta manuale al gestore (come prima dell'EmailJS) */
+      window.location.href=buildVerificationUrl();
+      toast('⚠️ Invio automatico non configurato (EmailJS in main.js): preparata la richiesta manuale al gestore.');
+    }else{
+      toast('⚠️ Invio email non riuscito ('+String(res.reason).slice(0,60)+'): usa "Genera / rinvia richiesta".');
+    }
+  });
 }
 function checkVerificationCode(){
   const inp=$('#ob-verify-code');
@@ -476,6 +517,7 @@ function checkVerificationCode(){
     toast('✅ Email verificata! Ora scegli il piano.');
     obStep='plans';
     renderOb();
+    renderRolePanels(); // aggiorna subito il banner (passo raggiunto)
   }else{
     st.verification.attempts=(v.attempts||0)+1;
     save();
@@ -496,7 +538,9 @@ function renderObPlans(){
 }
 function selectObPlan(k){obPlan=k;renderObPlans();}
 function confirmObDone(){
-  st.onboarded=true;
+  /* v17 fix (12.1): chiudere l'onboarding NON lo marca come completato.
+     onboarded=true SOLO dopo richiesta piano inviata (sendSubRequest) o
+     codice PRO attivato (activatePro): il banner continua a ricordare. */
   save();
   renderRolePanels();
   updateAuthUI();
@@ -516,6 +560,7 @@ async function doLogout(){
   if(typeof ptChatUnsub==='function'&&ptChatUnsub()){/* chiude il listener chat PT */}
   if(typeof stopLinkWatch==='function')stopLinkWatch();
   coachView=null;
+  try{sessionStorage.removeItem('forma_coachView');}catch(e){}
   sessStart=Date.now();
   loadUserState();
   st.chatHistory=[]; // al nuovo accesso la chat riparte da zero
@@ -534,7 +579,7 @@ function archiveCurrentChat(){
       n:st.chatHistory.length,
       msgs:st.chatHistory.slice(-60).map(m=>({who:m.who,text:String(m.text||'').slice(0,600),ts:m.ts||Date.now()}))
     });
-    if(st.chatSessions.length>10)st.chatSessions.length=10;
+    if(st.chatSessions.length>20)st.chatSessions.length=20;
   }
   st.chatHistory=[];
   purgeChatSessions();
@@ -632,9 +677,9 @@ function updateAuthUI(){
 
   const npGuest=$('#np-guest'), npUser=$('#np-user');
   if(currentUser){
-    btn.classList.add('logged');
-    btn.innerHTML = `👤 ${esc(currentUser)}`;
-    btn.title = 'Profilo attivo: ' + currentUser;
+    /* v17: da collegati il pulsante-nome si nasconde (il blocco Profilo del
+       menu mostra già nome, ruolo e uscita); da ospite resta "🔒 Accedi". */
+    btn.style.display = 'none';
     lockBox.style.display = 'none';
     if(sessionBar){
       sessionBar.innerHTML = `
@@ -655,6 +700,7 @@ function updateAuthUI(){
     btn.classList.remove('logged');
     btn.innerHTML = '🔒 Accedi';
     btn.title = 'Accedi al tuo spazio personale';
+    btn.style.display = 'inline-flex';
     lockBox.style.display = 'grid';
     if(npGuest)npGuest.style.display='block';
     if(npUser)npUser.style.display='none';
@@ -676,6 +722,7 @@ function openAuthModal(mode = 'login'){
   $('#auth-title').textContent = mode === 'login' ? 'Accedi al tuo Spazio Personale' : 'Crea Profilo Personale';
   $('#auth-submit').textContent = mode === 'login' ? '🔓 Entra nello spazio personale' : '✨ Crea profilo e accedi';
   const rw=$('#auth-role-wrap'); if(rw)rw.style.display = mode === 'register' ? 'block' : 'none';
+  const fw=$('#forgot-wrap'); if(fw)fw.style.display = mode === 'login' ? 'block' : 'none';
   $('#auth-dlg').showModal();
   setTimeout(()=>$('#auth-user').focus(), 50);
 }
@@ -788,7 +835,48 @@ const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
    con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
    riceve le richieste di abbonamento: sostituiscilo con quello reale.
    ============================================================================ */
-const AZIENDA_EMAIL='darwishsj26@gmail.com'; // Email aziendale: riceve richieste abbonamento, codici verifica e avvisi Store
+const AZIENDA_EMAIL='darwishsj26@gmail.com'; // Email aziendale: mittente del codice di verifica e destinataria delle richieste
+
+/* ============================================================================
+   INVIO AUTOMATICO DEL CODICE DI VERIFICA (EmailJS) — v17
+   Il codice a 6 cifre parte IN AUTOMATICO verso la mail registrata, con
+   mittente l'indirizzo aziendale (Gmail di darwishsj26). Configurazione una
+   tantum (~10 minuti, piano gratuito 200 email/mese):
+   1) account su https://www.emailjs.com
+   2) Email Services → Add Service → Gmail → collega darwishsj26@gmail.com
+      → copia il SERVICE ID
+   3) Email Templates → Create Template:
+        To Email: {{to_email}}   From Name: FORMA METRA
+        Subject: Codice di verifica FORMA METRA
+        Content: Ciao {{user_name}}, il tuo codice è {{code}}. Scade alle {{expires}}.
+      → copia il TEMPLATE ID
+   4) Account → General → copia la PUBLIC KEY
+   5) Incolla i tre valori qui sotto (sono dati pubblici, non segreti).
+   Se i campi restano vuoti l'app usa la modalità di riserva (mailto al gestore);
+   il documento "verifications" su Firestore resta in ogni caso come audit log.
+   ============================================================================ */
+const EMAILJS={serviceId:'service_nn5x7nq',templateId:'template_uwxc475',publicKey:'hppl89FuOY_ZgGZlC'};
+/* Override a runtime (anche per test): window.FORMA_EMAILJS={serviceId,templateId,publicKey} */
+const getEmailJs=()=>Object.assign(EMAILJS,(typeof window!=='undefined'&&window.FORMA_EMAILJS)||{});
+const isEmailJsConfigured=()=>{const E=getEmailJs();return !!(E.serviceId&&E.templateId&&E.publicKey);};
+async function sendVerificationEmail(code,exp,toEmail){
+  if(!isEmailJsConfigured())return {ok:false,reason:'noconfig'};
+  try{
+    const E=getEmailJs();
+    const res=await fetch('https://api.emailjs.com/api/v1.0/email/send',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        service_id:E.serviceId,
+        template_id:E.templateId,
+        user_id:E.publicKey,
+        template_params:{to_email:toEmail,user_name:currentUser||'',code,expires:new Date(exp).toLocaleString('it-IT'),azienda:AZIENDA_EMAIL}
+      })
+    });
+    if(!res.ok){const t=await res.text().catch(()=> '');return {ok:false,reason:t||('HTTP '+res.status)};}
+    return {ok:true};
+  }catch(e){return {ok:false,reason:e.message||'rete'};}
+}
 const ROLES={
   coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
   allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},
@@ -810,6 +898,7 @@ function activatePro(raw){
      altrimenti resta locale sul profilo. Audit log locale + cloud. */
   const doLocalActivate=()=>{
     st.pro={active:true,code,date:todayStr(),hash:h};
+    st.onboarded=true;
     st.proAudit=st.proAudit||[];
     st.proAudit.push({code,date:new Date().toISOString(),uid:currentUid||'locale',via:window.FormaCloud&&window.FormaCloud.available()?'cloud':'locale'});
     save();proUI();
@@ -838,7 +927,9 @@ function proUI(){
   const badge=$('#pro-badge'); if(badge)badge.style.display=isPro()?'inline-flex':'none';
   const btn=$('#pro-btn');
   if(btn){
-    btn.innerHTML=isPro()?'⭐ PRO':'⭐ PRO';
+    /* v17: con il PRO attivo il pulsante si nasconde (il badge ⭐ resta accanto
+       al nome del sito); da zona base resta visibile per inserire il codice. */
+    btn.style.display=isPro()?'none':'inline-flex';
     btn.classList.toggle('pro-on',isPro());
     btn.title=isPro()?'Sistema METRA PRO attivo':'Attiva il Sistema METRA PRO con il tuo codice';
   }
@@ -854,6 +945,10 @@ function proUI(){
 }
 /* Dialog attivazione PRO (riutilizzabile da ogni punto gated) */
 function openProModal(reason){
+  /* v17 fix (12.6): se l'onboarding è aperto lo chiude prima, per non
+     sovrapporre due dialog. */
+  const ob=$('#ob-dlg');
+  if(ob&&ob.open){confirmObDone();ob.close();}
   const d=$('#pro-dlg');
   if(!d){
     if(isPro())return;
@@ -1308,12 +1403,12 @@ function getWarmup(dayObj) {
    gruppo secondo l'obiettivo, progressione e recupero coerenti. Pro: blocco di
    periodizzazione + deload + adattamento dinamico. */
 const VOL_TGT={
-  massa:{Petto:12,Schiena:14,Spalle:10,Braccia:14,Gambe:24,Core:8},
-  forza:{Petto:8,Schiena:10,Spalle:8,Braccia:10,Gambe:16,Core:6},
-  definizione:{Petto:10,Schiena:12,Spalle:8,Braccia:12,Gambe:20,Core:10},
-  salute:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:16,Core:8},
-  resistenza:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:16,Core:10},
-  crossfit:{Petto:10,Schiena:12,Spalle:10,Braccia:8,Gambe:20,Core:12}
+  massa:{Petto:12,Schiena:14,Spalle:10,Braccia:14,Gambe:28,Core:8},
+  forza:{Petto:8,Schiena:10,Spalle:8,Braccia:10,Gambe:22,Core:6},
+  definizione:{Petto:10,Schiena:12,Spalle:8,Braccia:12,Gambe:26,Core:10},
+  salute:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:18,Core:8},
+  resistenza:{Petto:8,Schiena:10,Spalle:6,Braccia:8,Gambe:18,Core:10},
+  crossfit:{Petto:10,Schiena:12,Spalle:10,Braccia:8,Gambe:26,Core:12}
 };
 function weeklySetsByGroup(plan){
   const tot={};
@@ -1325,7 +1420,8 @@ function planInfoHTML(plan){
   const act=weeklySetsByGroup(plan);
   const rows=Object.keys(tgt).map(g=>{
     const a=act[g]||0,t=tgt[g];
-    const inRange=a>=t-2&&a<=t+4;
+    /* Aggregato per GRUPPO (es. Gambe = qu+fe+gl+po): tolleranza ampia */
+    const inRange=a>=t-4&&a<=t+6;
     return `<div class="bar" title="Obiettivo ${t} serie/settimana"><span>${g}</span><i style="width:${Math.min(100,a/(t*1.4)*100)}%;background:${inRange?'var(--pri)':'var(--warn)'}"></i><b>${a}/${t}</b></div>`;
   }).join('');
   const rec={massa:'recuperi 60-90 s, RIR 1-2',forza:'recuperi 2-4 min, RIR 1-2 su serie pesanti',definizione:'recuperi 45-60 s, ritmo controllato',salute:'recuperi 60 s, tecnica sempre pulita',resistenza:'recuperi 30-45 s, densità alta',crossfit:'recuperi variabili, qualità del movimento prima del volume'}[st.goal]||'';
@@ -1910,10 +2006,11 @@ $('#theme-btn').onclick=()=>{
    TABELLA SERIE + SUGGERIMENTI 1RM, SCHEDE ALTERNATIVE AI, ESERCIZI CUSTOM
    ============================================================================ */
 const AIL={
-  gk:{label:'🦵 Ginocchia protette', re:/jump|salto|pistol|shrimp|squat|affondo|lunge|burpee|wall ball|thruster|clean|snatch|step-up|step up|sissy|wall sit|frog|rebound|skater|lateral bound|leg extension|legext/i},
-  sc:{label:'🔥 Schiena protetta', re:/deadlift|stacco|bent|good morning|good-morning|swing|snatch|clean|hyperext|superman|t-bar|pendlay|rematore bilanciere|rack pull/i},
-  sp:{label:'💪 Spalle protette', re:/press|spinta militare|dip|handstand|push|planche|muscle|snatch|thruster|overhead|shoulder|flag|pike|front lever|arnold|delt/i},
-  po:{label:'✋ Polsi protetti', re:/polso|wrist|push-up|flession|dip|planche|handstand|muscle|flag|l-sit|crow|arm balance|cartwheel|hand walk/i}
+  /* v17 fix (12.8): regex coprenti anche i NOMI INGLESE del Free Exercise DB */
+  gk:{label:'🦵 Ginocchia protette', re:/jump|salto|pistol|shrimp|squat|affondo|lunge|burpee|wall ball|thruster|clean|snatch|step[- ]?up|sissy|wall sit|frog|rebound|skater|lateral bound|leg extension|legext|box jump|knee/i},
+  sc:{label:'🔥 Schiena protetta', re:/deadlift|stacco|rematore|bent|barbell row|dumbbell row|inverted row|seated row|cable row|t-bar|pendlay|good morning|swing|snatch|clean|hyperext|back extension|superman|rack pull|pull through/i},
+  sp:{label:'💪 Spalle protette', re:/press|spinta militare|military|dips?\b|handstand|push|planche|muscle|snatch|thruster|overhead|shoulder|flag|pike|front lever|arnold|delt|behind neck/i},
+  po:{label:'✋ Polsi protetti', re:/polso|wrist|push[- ]?ups?\b|flession|dips?\b|planche|handstand|muscle|human flag|l-sit|crow|arm balance|cartwheel|hand walk/i}
 };
 function ailAll(e){
   if(!st.ail)return true;
@@ -2560,14 +2657,16 @@ async function testGeminiApiKey(apiKey){
 })();
 
 function getAiWelcomeHtml(){
-  const disclaimer=`\n\n<span class="mu" style="font-size:11.5px;display:block;margin-top:6px">⚠️ Chat monitorata: messaggi salvati con data/ora, azzerata al logout, storico laterale eliminato automaticamente dopo 30 giorni. Le modifiche proposte vengono applicate solo dopo la tua conferma.</span>`;
+  /* Le REGOLE della chat vivono qui, nel primo messaggio sempre visibile
+     in cima alla conversazione (nessuna fascia dedicata nell'interfaccia). */
+  const regole=`\n\n──────────\n⚠️ <b>Regole della chat</b>\n• Ogni messaggio è salvato con <b>data e ora</b>.\n• Al <b>logout</b> la conversazione si azzera e finisce nello storico laterale, <b>eliminato automaticamente dopo 30 giorni</b> (puoi cancellarlo subito dal pannello "Storico conversazioni").\n• L'AI può proporre modifiche a scheda e profilo: vengono applicate <b>SOLO</b> con il pulsante <b>✅ Applica ora</b>, dopo la tua conferma esplicita.`;
   if(!isPro()){
-    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate, azioni dirette su scheda e profilo, progressioni su misura. Inserisci il codice PRO ricevuto (pulsante ⭐ in alto) per sbloccare tutto.${disclaimer}</div>`;
+    return `<div class="msg bot">Ciao! Sono l'assistente di base di FORMA. Posso fornirti risposte fisse e informazioni molto generiche su esercizi, progressioni e calcolatori.\n\n⭐ Con il <b>Sistema METRA PRO</b> sblocchi Gemini avanzato: analisi personalizzate, azioni dirette su scheda e profilo, progressioni su misura. Inserisci il codice PRO ricevuto (pulsante ⭐ in alto) per sbloccare tutto.${regole}</div>`;
   }
   if(!st.geminiKey || !st.geminiKey.trim()){
-    return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate e azioni dirette sulla scheda, clicca su "Registra API Gemini" qui in alto.${disclaimer}</div>`;
+    return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! Al momento stai usando l'assistente di base con informazioni generiche.\n\n⚙️ Per informazioni avanzate e azioni dirette sulla scheda, clicca su "Registra API Gemini" qui in alto.${regole}</div>`;
   }
-  return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! La tua API Gemini personale è attiva. Posso analizzare la scheda e <b>proporre modifiche applicabili con un clic</b> (es. "crea un giorno di allenamento per chiudere il primo muscle up").${disclaimer}</div>`;
+  return `<div class="msg bot">Bentornato <b>${esc(currentUser)}</b>! La tua API Gemini personale è attiva. Posso analizzare la scheda e <b>proporre modifiche applicabili con un clic</b> (es. "crea un giorno di allenamento per chiudere il primo muscle up").${regole}</div>`;
 }
 
 function renderChatHistory(){
@@ -3279,6 +3378,14 @@ function startLinkWatch(){
   linkUnsub=window.FormaCloud.watchLinks(currentUid,links=>{
     st.clients=links;
     save();
+    /* v17 fix (12.11): ripristina la vista cliente dopo un reload */
+    try{
+      const pendingId=sessionStorage.getItem('forma_coachView');
+      if(pendingId&&!coachView){
+        const l=links.find(x=>x.id===pendingId&&x.status==='active'&&x.coach===currentUid);
+        if(l)openClientScheda(pendingId,true);else sessionStorage.removeItem('forma_coachView');
+      }
+    }catch(e){}
     renderRolePanels();
     const newReq=links.find(l=>l.status==='pending'&&l.athlete===currentUid&&l.requestedBy==='coach'&&!l._notified);
     if(newReq){newReq._notified=true;toast('🔔 Nuova richiesta di collegamento dall\'allenatore '+ (newReq.coachName||'')+' — conferma in Area Personale');}
@@ -3307,11 +3414,18 @@ $('#auth-form').addEventListener('submit', async ev => {
   errEl.style.display = 'none';
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ident);
 
-  // Cloud only: ogni account vive su Firebase Auth -> la password serve sempre (6+)
-  if(ident.length < 3 || pass.length < 6){
-    showErr(isEmail
-      ? 'Inserisci la tua email e una password di almeno 6 caratteri.'
-      : 'Inserisci una email (o uno username di almeno 3 caratteri) e una password di almeno 6 caratteri.');
+  // v17: REGISTRAZIONE solo con email valida. LOGIN: email oppure username
+  // legacy (account storici pre-v17, rimappati sull'email sintetica interna).
+  if(authMode==='register' && !isEmail){
+    showErr('📧 Inserisci un indirizzo EMAIL valido (es. nome.cognome@gmail.com): i username semplici non sono più accettati.');
+    return;
+  }
+  if(!isEmail && ident.length < 3){
+    showErr('📧 Inserisci la tua email per accedere (gli account storici possono usare il vecchio username).');
+    return;
+  }
+  if(pass.length < 6){
+    showErr('Password troppo corta: servono almeno 6 caratteri.');
     return;
   }
   if(!(window.FormaCloud && window.FormaCloud.available())){
@@ -3337,9 +3451,11 @@ $('#auth-form').addEventListener('submit', async ev => {
         save();
         updateAuthUI();
         openOnboarding(true);
+        /* Invio AUTOMATICO del codice alla mail registrata appena creata */
+        if(st.verification&&!st.verification.done&&!st.verification.hash)startEmailVerification();
       }catch(e){
         const code = String((e && e.code) || '');
-        if(/email-already-in-use/i.test(code)){ showErr('Questa email/username è già registrata: passa alla scheda "Accedi".'); return; }
+        if(/email-already-in-use/i.test(code)){ showErr('Questa email è già registrata: passa alla scheda "Accedi".'); return; }
         if(/weak-password/i.test(code)){ showErr('Password troppo debole: servono almeno 6 caratteri.'); return; }
         if(/invalid-email/i.test(code)){ showErr('Email non valida.'); return; }
         if(/operation-not-allowed|configuration-not-found/i.test(code)){
@@ -3358,7 +3474,7 @@ $('#auth-form').addEventListener('submit', async ev => {
       }catch(e){
         const code = String((e && e.code) || '');
         if(/invalid-credential|invalid-login-credentials|wrong-password|user-not-found|invalid-email/i.test(code)){
-          showErr('Credenziali non valide: nessun account trovato con questa email/username e password.');
+          showErr('Credenziali non valide: nessun account trovato con questa email e password.');
           return;
         }
         if(/operation-not-allowed|configuration-not-found/i.test(code)){
@@ -4005,7 +4121,11 @@ function renderRoleBanner(){
   const el=$('#role-banner'); if(!el)return;
   if(!currentUser){el.innerHTML='';return;}
   if(!st.onboarded){
-    el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa l'attivazione:</b> verifica l'email con il codice ricevuto, invia la richiesta del piano (prova / mensile / annuale) e inserisci il codice PRO quando lo ricevi.</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Continua</button></div>`;
+    const v=st.verification||{};
+    const step=(v.done)
+      ?'✅ Email verificata — manca solo il piano: scegli prova, mensile o annuale e invia la richiesta.'
+      :'verifica l\'email con il codice ricevuto, invia la richiesta del piano (prova / mensile / annuale) e inserisci il codice PRO quando lo ricevi.';
+    el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa l'attivazione:</b> ${step}</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Continua</button></div>`;
   }else el.innerHTML='';
 }
 
@@ -4030,7 +4150,24 @@ function renderLinkBox(){
   if(!box||!body)return;
   const show=(st.role==='allenato'&&currentUser);
   box.style.display=show?'grid':'none';
-  if(!show)return;
+  /* Chat PT<->Allenato: visibile SOLO con un collegamento attivo autorizzato */
+  const chatBox=$('#pt-chat-box'),chatEl=$('#pt-chat');
+  const activeAll=(st.clients||[]).filter(l=>l.status==='active'&&l.athlete===currentUid);
+  const actChat=activeAll.find(l=>l.consenso&&l.consenso.chat);
+  if(chatBox){
+    const showChat=show&&!!actChat;
+    chatBox.style.display=showChat?'grid':'none';
+    if(showChat){
+      if(chatEl.dataset.rendered!==actChat.id){
+        chatEl.dataset.rendered=actChat.id;
+        renderPTChat(chatEl,{id:convId(actChat.coach,actChat.athlete),coach:actChat.coach,athlete:actChat.athlete,athleteName:actChat.athleteName,coachName:actChat.coachName,lastReadCoach:actChat.lastReadCoach,lastReadAthlete:actChat.lastReadAthlete});
+      }
+    }else{
+      delete chatEl.dataset.rendered;
+      stopPTChat();
+    }
+  }
+  if(!show){delete (chatEl||{}).dataset?.rendered;stopPTChat();return;}
   const code=st.linkCode||'—';
   const links=st.clients||[];
   const pending=links.filter(l=>l.status==='pending'&&l.athlete===currentUid);
@@ -4132,12 +4269,13 @@ async function coachRevoke(id){
   try{await window.FormaCloud.deleteLink(id);toast('Collegamento revocato');}catch(e){toast('⚠️ '+String(e.message||e).slice(0,50));}
 }
 /* Coach apre e modifica la scheda del cliente */
-function openClientScheda(id){
+function openClientScheda(id,noScroll){
   const l=(st.clients||[]).find(x=>x.id===id); if(!l)return toast('Cliente non trovato');
   const scheda=(l.scheda&&l.scheda.plan&&l.scheda.plan.length)?{plan:l.scheda.plan,day:l.scheda.day||0}:{plan:[{n:'Giorno 1',x:[]}],day:0};
   coachView={linkId:id,name:l.athleteName||'Cliente',plan:JSON.parse(JSON.stringify(scheda.plan)),day:scheda.day||0};
+  try{sessionStorage.setItem('forma_coachView',id);}catch(e){}
   plan();
-  $('#scheda').scrollIntoView({behavior:'smooth'});
+  if(!noScroll)$('#scheda').scrollIntoView({behavior:'smooth'});
   toast('✏️ Stai modificando la scheda di '+(l.athleteName||'cliente'));
 }
 let clientSchedaTimer=null;
@@ -4157,15 +4295,21 @@ function saveClientScheda(silent){
   }else{clearTimeout(clientSchedaTimer);doSave();}
 }
 function closeClientScheda(){
-  coachView=null;plan();toast('Tornato alla tua scheda');
+  coachView=null;
+  try{sessionStorage.removeItem('forma_coachView');}catch(e){}
+  plan();toast('Tornato alla tua scheda');
 }
 function applyCoachScheda(id){
   const l=(st.clients||[]).find(x=>x.id===id); if(!l||!l.scheda||!l.scheda.plan)return toast('Nessuna scheda del coach trovata');
+  try{sessionStorage.removeItem('forma_coachView');}catch(e){}
   if(!confirm('Applicare la scheda del coach? Sostituirà la scheda attuale (le tue schede restano nell\'archivio multi-scheda).'))return;
   coachView=null;
   st.plan=JSON.parse(JSON.stringify(l.scheda.plan));st.day=l.scheda.day||0;
   syncScheda();save();
-  if(window.FormaCloud&&window.FormaCloud.available()){window.FormaCloud.saveLink(id,{schedaApplied:true}).catch(()=>{});}
+  l.scheda=Object.assign({},l.scheda||{},{applied:true});
+  if(window.FormaCloud&&window.FormaCloud.available()){window.FormaCloud.saveLink(id,{scheda:l.scheda}).catch(()=>{});}
+  save();
+  renderLinkBox();
   plan();toast('📥 Scheda del coach applicata!');
 }
 
@@ -4216,8 +4360,8 @@ function renderPTChat(container,link){
     });
   };
   if(window.FormaCloud&&window.FormaCloud.available())load();
-  else container.innerHTML='<p class="mu">Serve il cloud attivo per la chat.</p>';
-  const form=$('#pt-form');
+  else {container.innerHTML='<p class="mu">Serve il cloud attivo per la chat.</p>';return;}
+  const form=$('#pt-form'); if(!form)return;
   form.addEventListener('submit',ev=>{
     ev.preventDefault();
     const inp=$('#pt-q'); const txt=inp.value.trim(); if(!txt)return;
@@ -4306,6 +4450,11 @@ document.addEventListener('click',ev=>{
   else if(g('#ob-close')){confirmObDone();$('#ob-dlg').close();}
   else if(g('#ob-wait-close')){confirmObDone();$('#ob-dlg').close();}
   else if(g('#banner-onboard-btn')||g('#onboard-btn')||g('#np-onboard')||g('#nav-onboard-link')){ev.preventDefault();openOnboarding(true);}
+  else if(x=g('a[href="#pesate"]')||g('a[href="#calendario"]')){
+    // Aree riservate: feedback chiaro invece del click muto
+    if(!currentUser){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('login');toast('🔒 Area riservata: accedi al tuo account');}
+    else if(!isPro()){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openProModal('Area riservata al Sistema METRA PRO: attivala con il tuo codice.');}
+  }
   /* Blocco Profilo in nav */
   else if(g('#np-login')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('login');}
   else if(g('#np-register')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);openAuthModal('register');}
@@ -4313,6 +4462,24 @@ document.addEventListener('click',ev=>{
   else if(g('#np-export')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);exportFullProfileJSON();}
   else if(g('#np-import')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);$('#imp-profile-file').click();}
   else if(g('#np-theme')){ev.preventDefault();$$('.navg[open]').forEach(d=>d.open=false);$('#theme-btn').click();}
+  else if(x=g('#forgot-link')){
+    ev.preventDefault();
+    const errEl=$('#auth-err');
+    const showFErr=m=>{errEl.textContent=m;errEl.style.display='block';};
+    const email=$('#auth-user').value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+      showFErr('📧 Scrivi prima la tua email nel campo sopra, poi premi "Password dimenticata?".');
+      return;
+    }
+    if(!(window.FormaCloud&&window.FormaCloud.available())){showFErr(formaCloudHelpMsg());return;}
+    window.FormaCloud.authResetPassword(email).then(()=>{
+      showFErr('📧 Email per reimpostare la password inviata a '+email+' — controlla anche spam e promozioni. Il mittente è il sistema Firebase del sito; se non arriva entro qualche minuto, l\'indirizzo potrebbe non essere registrato.');
+      toast('📧 Email di reset password inviata');
+    }).catch(e=>{
+      const code=String((e&&e.code)||'');
+      showFErr(/too-many-requests/i.test(code)?'⏳ Troppe richieste di reset: attendi qualche minuto e riprova.':('⚠️ Reset non riuscito ('+code+'): riprova tra poco.'));
+    });
+  }
   /* Selezione ruolo in registrazione */
   else if(x=g('[data-authrole]')){authRoleSel=x.dataset.authrole;$('#auth-role-chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===x));}
   /* Selettore ruolo -> plan in onboarding dopo registrazione è gestito dal submit */
@@ -4456,6 +4623,12 @@ window.FormaCloud = {
     const { signInWithEmailAndPassword } = formaCloudSDK.authMod;
     const cred = await signInWithEmailAndPassword(formaCloudSDK.auth, formaAuthEmail(username), pass);
     return { uid: cred.user.uid };
+  },
+  async authResetPassword(email) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { sendPasswordResetEmail } = formaCloudSDK.authMod;
+    await sendPasswordResetEmail(formaCloudSDK.auth, formaAuthEmail(email));
+    return { ok: true };
   },
   async authLogout() {
     if (!(await formaCloudInit())) return;
