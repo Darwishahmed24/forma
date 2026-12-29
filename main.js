@@ -388,7 +388,7 @@ function buildVerificationUrl(){
   return 'mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Richiesta codice di verifica — nuovo account FORMA METRA')+'&body='+encodeURIComponent(body);
 }
 /* ---- Richiesta abbonamento (mailto verso l'email aziendale) ---- */
-function sendSubRequest(piano){
+function sendSubRequest(piano,tipo){
   const role=st.role||'individuale';
   const pl=Piani[piano]||Piani.annuale;
   window.location.href=buildSubRequestUrl(piano);
@@ -398,6 +398,25 @@ function sendSubRequest(piano){
   save();
   renderRolePanels();
   toast('✉️ Richiesta preparata: si apre il tuo programma email verso '+AZIENDA_EMAIL);
+  /* v18 (passo 1): la richiesta va ANCHE su Firestore (subRequests) → il
+     gestore la vede nel pannello privato e con un tap la approva: codice PRO
+     e notifica arrivano da soli, senza attendere la mail. */
+  if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){
+    window.FormaCloud.saveSubRequest({
+      uid:currentUid,
+      username:currentUser||'',
+      email:cloudEmail||currentUser||'',
+      role,
+      piano,
+      pianoNome:pl.nome,
+      tipo:tipo||(isPro()?'rinnovo':'nuovo'),
+      expires:(st.pro&&st.pro.expires)||'',
+      verified:!!(st.verification&&st.verification.done),
+      status:'in attesa',
+      at:new Date().toISOString()
+    }).then(()=>toast('📡 Richiesta registrata anche sul cloud: il gestore la vede subito'))
+      .catch(e=>console.warn('[FORMA] saveSubRequest:',e));
+  }
 }
 
 /* ============================================================================
@@ -569,6 +588,7 @@ async function doLogout(){
   currentUid=null; currentUser=null; cloudData=null; cloudEmail=''; cloudCreated='';
   if(typeof ptChatUnsub==='function'&&ptChatUnsub()){/* chiude il listener chat PT */}
   if(typeof stopLinkWatch==='function')stopLinkWatch();
+  if(typeof stopProWatch==='function')stopProWatch(); /* v18 */
   coachView=null;
   try{sessionStorage.removeItem('forma_coachView');}catch(e){}
   sessStart=Date.now();
@@ -943,7 +963,7 @@ function activatePro(raw){
   };
   if(cloud){
     toast('⏳ Verifica codice PRO (monouso)...');
-    window.FormaCloud.claimProCode(h,currentUid,cloudEmail||currentUser).then(res=>{
+    window.FormaCloud.claimProCode(h,currentUid,cloudEmail||currentUser,PRO_HASHES.includes(h)).then(res=>{
       if(res.ok){ doLocalActivate(res.durata); }
       else if(res.reason==='used'){
         toast('⛔ Codice già usato: è vincolato in modo permanente a un altro account.');
@@ -981,6 +1001,8 @@ function proUI(){
   const heroPro=$('#hero-pro-chip'); if(heroPro)heroPro.style.display=isPro()?'none':'';
   if(typeof renderCourse==='function')try{renderCourse()}catch(e){}
   if(typeof renderDash==='function')try{renderDash()}catch(e){}
+  /* v18: il banner "Attiva ora" si nasconde appena il PRO è attivo */
+  if(typeof renderProReadyBanner==='function')try{renderProReadyBanner()}catch(e){}
 }
 /* Dialog attivazione PRO (riutilizzabile da ogni punto gated) */
 function openProModal(reason){
@@ -3503,6 +3525,7 @@ async function finishCloudLogin(fbUser, ident){
   track('accesso','login '+(hadCloud?'cloud':'nuovo account'));
   if(st.role==='allenato')ensureLinkCode().then(()=>renderLinkBox());
   startLinkWatch();
+  startProWatch(); /* v18: ascolta notifiche + esito richieste PRO */
   toast(hadCloud ? `🔓 Bentornato ${username}! Dati sincronizzati dal cloud.` : `✨ Account "${username}" pronto e sincronizzato sul cloud!`);
 }
 
@@ -4273,6 +4296,7 @@ function openSubDialog(){
     <div style="margin-top:14px">
       <h4 style="margin:0 0 6px">📨 Richieste abbonamento (ultime 5)</h4>
       ${reqs}
+      ${(window._cloudSubs||[]).length?`<div style="margin-top:8px"><b style="font-size:12.5px">📡 Stato sul cloud (gestore):</b> ${window._cloudSubs.slice(0,5).map(s=>`<span class="chip" style="font-size:11.5px;margin:2px">${s.status==='approvata'?'✅ approvata':s.status==='rifiutata'?'⛔ non approvata':'⏳ in attesa'} — ${esc(String(s.pianoNome||s.piano||'—').slice(0,24))}${s.tipo==='rinnovo'?' (rinnovo)':''}</span>`).join('')}</div>`:''}
     </div>
     ${isPro()&&st.pro.expires&&(new Date(st.pro.expires+'T00:00:00').getTime()-now)<30*86400000?`<div style="margin-top:12px"><button class="btn" id="sub-renew" style="padding:8px 16px">✉️ Richiedi rinnovo (${ROLES[role].anno} €/anno)</button></div>`:''}
     ${!isPro()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
@@ -4362,10 +4386,70 @@ window.addEventListener('beforeinstallprompt',e=>{
 });
 window.addEventListener('appinstalled',()=>{const b=document.querySelector('#install-banner');if(b)b.remove();deferredPrompt=null;});
 
+/* ============================================================================
+   v18 — AUTOMAZIONE CODICI PRO (pipeline completa, 6 passaggi)
+   1) l'utente invia la richiesta in-app → documento subRequests su Firestore
+      (+ la solita email); 2) il gestore la vede nel PANNELLO PRIVATO
+      (admin/pannello-richieste-pro.html) con ricerca e filtri; 3) con la sua
+      conferma il pannello crea proCodes/{hash} presetato + aggiorna la
+      richiesta + scrive una notification con il codice; 4) l'app la vede in
+      TEMPO REALE: campanella 🔔 + banner "⭐ Attiva ora" → un tap e il codice
+      si attiva da solo; 5) promemoria rinnovo a -7 giorni dalla scadenza;
+      6) rinnovo: stesso ciclo con tipo "rinnovo" e piano precompilato.
+   ============================================================================ */
+let cloudProUnsub=null;
+function startProWatch(){
+  if(!(window.FormaCloud&&window.FormaCloud.available())||!currentUid)return;
+  stopProWatch();
+  cloudProUnsub=window.FormaCloud.watchProInbox(currentUid,(notifs,subs)=>{
+    window._cloudNotifs=notifs||[];
+    window._cloudSubs=subs||[];
+    safeRender(updateNotifBadge);
+    safeRender(renderProReadyBanner);
+  });
+}
+function stopProWatch(){
+  if(cloudProUnsub){try{cloudProUnsub();}catch(e){}cloudProUnsub=null;}
+  window._cloudNotifs=[];window._cloudSubs=[];
+}
+/* Prima notifica con codice PRO non ancora letta (o solo "nascosta" da qui) */
+function unreadProNotification(){
+  if(isPro())return null;
+  const dismissed=window._pbDismissed||(window._pbDismissed=new Set());
+  return (window._cloudNotifs||[]).find(n=>!n.read&&n.code&&!dismissed.has(n.id))||null;
+}
+/* Banner "⭐ Attiva ora" sotto la testata: compare solo quando c'è un codice
+   pronto e il PRO non è attivo; si nasconde da solo dopo l'attivazione */
+function renderProReadyBanner(){
+  const b=$('#pro-banner'); if(!b)return;
+  const n=unreadProNotification();
+  if(!n){b.style.display='none';b.innerHTML='';return;}
+  b.innerHTML='<div class="w" style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap">'
+    +'<span style="font-weight:700">🎁 Il tuo codice PRO è pronto'+(n.pianoNome?' ('+esc(String(n.pianoNome).slice(0,40))+')':'')+'</span>'
+    +'<button class="btn" id="pb-activate" style="padding:8px 18px">⭐ Attiva ora</button>'
+    +'<button class="chip" id="pb-dismiss" title="Nascondi il banner (resta nella campanella)">Più tardi</button>'
+    +'</div>';
+  b.style.display='block';
+  $('#pb-activate').addEventListener('click',()=>{
+    const code=n.code;
+    try{window.FormaCloud.markNotificationRead(n.id);}catch(e){}
+    if(window._cloudNotifs){const nn=window._cloudNotifs.find(z=>z.id===n.id);if(nn)nn.read=true;}
+    updateNotifBadge();renderProReadyBanner();
+    activatePro(code);
+  });
+  $('#pb-dismiss').addEventListener('click',()=>{
+    (window._pbDismissed||(window._pbDismissed=new Set())).add(n.id);
+    updateNotifBadge();renderProReadyBanner();
+    toast('👍 Va bene: lo trovi nella campanella 🔔 o dal pulsante ⭐ PRO.');
+  });
+}
 /* ---- Punto 7: Centro notifiche ---- */
 function computeNotifs(){
   const items=[];
   if(!currentUser)return items;
+  /* v18 (passo 5): notifiche dal cloud — sopra tutte quella più importante:
+     "il tuo codice PRO è pronto" scritta dal pannello del gestore. */
+  (window._cloudNotifs||[]).filter(n=>!n.read).forEach(n=>items.push({tipo:n.tipo||'🎁',txt:n.txt||'Hai una nuova notifica',act:'cnotif:'+n.id,notif:n}));
   const links=st.clients||[];
   links.filter(l=>l.status==='pending'&&l.athlete===currentUid).forEach(l=>items.push({tipo:'🔗',txt:(l.coachName||'Un coach')+' chiede di collegarsi come allenatore',act:'linkbox'}));
   links.filter(l=>l.status==='active'&&l.athlete===currentUid&&l.scheda&&l.scheda.updated&&!l.scheda.applied).forEach(l=>items.push({tipo:'📥',txt:'Il coach '+(l.coachName||'')+' ha aggiornato la tua scheda',act:'linkbox'}));
@@ -4375,7 +4459,23 @@ function computeNotifs(){
     const myRead=myRole==='coach'?l.lastReadCoach:l.lastReadAthlete;
     if(l.lastMsgBy===other&&l.lastMsgAt&&(!myRead||l.lastMsgAt>myRead))items.push({tipo:'💬',txt:'Nuovo messaggio da '+(myRole==='coach'?(l.athleteName||'atleta'):(l.coachName||'coach')),act:'chat:'+l.id});
   });
+  /* v18: esito "rifiutata" su una richiesta PRO — si segnala una volta sola */
+  (window._cloudSubs||[]).forEach(s=>{
+    if(s.status==='rifiutata'){
+      st.subSeen=st.subSeen||{};
+      if(st.subSeen[s.id]!=='rifiutata')items.push({tipo:'⛔',txt:'La tua richiesta PRO ('+(s.pianoNome||s.piano||'—')+') non è stata approvata: contatta '+AZIENDA_EMAIL,act:'noop'});
+    }
+  });
+  /* v18 (passo 6): promemoria rinnovo a -7 giorni dalla scadenza PRO */
+  if(isPro()&&st.pro&&st.pro.expires){
+    const ggr=ComputeDaysTo(st.pro.expires);
+    if(ggr>=0&&ggr<=7)items.push({tipo:'⏳',txt:'PRO scade tra '+ggr+' '+(ggr===1?'giorno':'giorni')+' ('+st.pro.expires+') — richiedi il rinnovo',act:'pro-renew'});
+  }
   return items;
+}
+/* Giorni fino a una data YYYY-MM-DD (0 = oggi; <0 = passata) */
+function ComputeDaysTo(dateStr){
+  try{return Math.ceil((new Date(String(dateStr)+'T00:00:00').getTime()-Date.now())/86400000);}catch(e){return 999;}
 }
 function updateNotifBadge(){
   const b=$('#notif-badge'); if(!b)return;
@@ -4388,12 +4488,29 @@ function renderNotifs(){
   const items=computeNotifs();
   $('#notif-list').innerHTML=items.length?items.map((it,i)=>`<div class="hist-item"><div><b>${it.tipo}</b> ${esc(it.txt)}</div><button class="chip" data-notif-act="${i}" style="font-size:12px">Apri</button></div>`).join(''):'<div class="mu" style="font-size:13px">Nessuna notifica: tutto sotto controllo 👌</div>';
   window._notifItems=items;
+  /* v18: le richieste "rifiutata" si segnalano UNA volta sola (qui si segna
+     come visto: la campanella non riparla a ogni aggiornamento) */
+  (window._cloudSubs||[]).forEach(s=>{if(s.status==='rifiutata'){st.subSeen=st.subSeen||{};st.subSeen[s.id]='rifiutata';}});
+  if(st.subSeen&&Object.keys(st.subSeen).length)save();
   d.showModal();
 }
 function notifAct(i){
   const it=(window._notifItems||[])[i]; if(!it)return;
   $('#notif-dlg').close();
   if(it.act==='linkbox'){document.querySelector('#link-box').scrollIntoView({behavior:'smooth'});renderLinkBox();}
+  else if(it.act&&it.act.startsWith('cnotif:')){
+    /* v18 (passo 5): aprire la notifica = segnarla letta e (se contiene il
+       codice PRO) attivarlo subito: zero attrito per l'utente */
+    const n=it.notif||{};
+    if(window._cloudNotifs){const nn=window._cloudNotifs.find(z=>z.id===n.id);if(nn)nn.read=true;}
+    if(window.FormaCloud&&window.FormaCloud.available()&&n.id){try{window.FormaCloud.markNotificationRead(n.id);}catch(e){}}
+    updateNotifBadge();
+    if(typeof renderProReadyBanner==='function')try{renderProReadyBanner();}catch(e){}
+    if(n.code&&!isPro())activatePro(n.code);
+    else toast(n.txt||'Notifica archiviata');
+  }
+  else if(it.act==='pro-renew'){openSubDialog();}
+  else if(it.act==='noop'){/* solo informativa */}
   else if(it.act.startsWith('chat:')){
     const id=it.act.slice(5);
     const l=(st.clients||[]).find(x=>x.id===id); if(!l)return;
@@ -5207,7 +5324,7 @@ window.FormaCloud = {
   /* Codice PRO monouso: transazione su proCodes/{hash}. Il primo riscatto valido
      VINCOLA il codice all'account (userId) e lo invalida per tutti gli altri.
      Audit log lato cloud nel documento stesso (usedBy/usedEmail/usedAt). */
-  async claimProCode(hash, uid, email) {
+  async claimProCode(hash, uid, email, legacy) {
     /* Email mascherata nel documento: proCodes è leggibile da qualunque utente
        autenticato (serve alla transazione di riscatto), quindi niente email
        complete in chiaro dentro il documento. */
@@ -5229,9 +5346,15 @@ window.FormaCloud = {
           }
           return { ok: false, reason: 'used', you: d.userId === uid };
         }
-        /* Nessun documento = codice non emesso dall'admin → RIFIUTATO.
-           (Prima qui veniva creato un documento per QUALSIASI codice nuovo:
-           così il controllo admin su Firestore non aveva alcun effetto.) */
+        /* Nessun documento:
+           - codici LEGACY (lista PRO_HASHES storica): si vincolano al primo
+             riscatto come sempre (nessun documento richiesto in anticipo);
+           - codici NUOVI: serve il documento preset creato dall'admin
+             (userId vuoto, used:false) → altrimenti RIFIUTATO. */
+        if (legacy) {
+          tx.set(ref, { userId: uid, email: maskEmail(email), used: true, usedAt: new Date().toISOString(), durata: '' });
+          return { ok: true, reason: 'first', durata: '' };
+        }
         return { ok: false, reason: 'sconosciuto' };
       });
     } catch (err) {
@@ -5382,6 +5505,44 @@ window.FormaCloud = {
     } catch (err) { console.warn('[FORMA] checkCertificate:', err); return null; }
   },
 
+  /* ==================== v18: AUTOMAZIONE PRO (subRequests + notifications) ==================== */
+
+  /* Richiesta abbonamento/rinnovo: documento su subRequests (pannello admin).
+     Le regole permettono la CREAZIONE solo sul proprio uid. */
+  async saveSubRequest(data) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { collection, addDoc } = formaCloudSDK.fs;
+    return await addDoc(collection(formaCloudSDK.db, 'subRequests'), Object.assign({ status: 'in attesa', at: new Date().toISOString() }, data));
+  },
+  /* Inbox PRO dell'utente: notifications (codice pronto, messaggi del gestore)
+     + esito delle proprie richieste. Una sola callback: cb(notifs, subs).
+     Ordinamento lato client (nessun indice composito da creare). */
+  watchProInbox(uid, cb) {
+    if (!(formaCloudReady && formaCloudSDK.db)) { formaCloudInit().then(() => this.watchProInbox(uid, cb)); return () => {}; }
+    const { collection, onSnapshot, query, where } = formaCloudSDK.fs;
+    const db = formaCloudSDK.db;
+    const notifs = {}, subs = {};
+    const apply = () => cb(
+      Object.keys(notifs).map(k => Object.assign({ id: k }, notifs[k])).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 30),
+      Object.keys(subs).map(k => Object.assign({ id: k }, subs[k])).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 10)
+    );
+    const un1 = onSnapshot(query(collection(db, 'notifications'), where('uid', '==', uid)), snap => {
+      snap.forEach(d => { if (d.data().read) delete notifs[d.id]; else notifs[d.id] = d.data(); });
+      apply();
+    }, err => console.warn('[FORMA] watchProInbox notifs:', err));
+    const un2 = onSnapshot(query(collection(db, 'subRequests'), where('uid', '==', uid)), snap => {
+      snap.forEach(d => { subs[d.id] = d.data(); });
+      apply();
+    }, err => console.warn('[FORMA] watchProInbox subs:', err));
+    return () => { try { un1(); un2(); } catch (e) {} };
+  },
+  /* Segna una notifica come letta (permesso solo sulla PROPRIA notifica) */
+  async markNotificationRead(id) {
+    if (!(await formaCloudInit())) return;
+    const { doc, updateDoc } = formaCloudSDK.fs;
+    try { await updateDoc(doc(formaCloudSDK.db, 'notifications', String(id || '')), { read: true, readAt: new Date().toISOString() }); } catch (e) { console.warn('[FORMA] markNotificationRead:', e); }
+  },
+
   /* v17d: eliminazione account (GDPR) */
   async deleteUserData(uid) {
     if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
@@ -5458,7 +5619,7 @@ window.addEventListener('focus', () => { window.syncActiveUserFromCloud(); });
         flushSession();
         archiveCurrentChat();
         currentUid = null; currentUser = null; cloudData = null; cloudEmail = ''; cloudCreated = '';
-        coachView=null; stopLinkWatch(); ptChatUnsub();
+        coachView=null; stopLinkWatch(); stopProWatch(); ptChatUnsub();
         loadUserState();
         st.chatHistory=[];
         safeRender(applyProfileInputs); safeRender(cfg); safeRender(lib); safeRender(plan);

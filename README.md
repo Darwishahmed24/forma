@@ -193,6 +193,8 @@ FORMA 400 è pensato per essere usato da chiunque (in futuro anche con abbonamen
 | "Questa email/username è già registrata" | Account esistente | Passa alla scheda "Accedi" |
 | "Questo dominio non è autorizzato" (login Google) | Dominio mancante in Firebase | FASE 2 punto 2: aggiungi `TUOUTENTE.github.io` |
 | "⛔ Firestore rifiuta la scrittura/lettura" | Regole non pubblicate | FASE 2 punto 3: incolla `firestore.rules` → Pubblica |
+| Il banner "Il tuo codice PRO è pronto" / la notifica del gestore non compaiono | Cloud non attivo, utente non registrato, oppure regole v18 mancanti (raccolte `subRequests`/`notifications`) | Ripubblica le regole aggiornate (`firestore.rules` v18) e ricontrolla di essere registrato/accesso fatto |
+| "PRO scade tra X giorni — richiedi il rinnovo" in campanella | Promemoria automatico a 7 giorni dalla scadenza | Apri la notifica → "Il mio abbonamento" → Richiedi rinnovo: la richiesta arriva al gestore (email + cloud) |
 | Foto degli esercizi non visibili / segnaposto "FORMA 400" | Le foto non sono su GitHub (o solo in parte) | `media.js` cerca le foto in `ex/` **e** nella radice del sito: carica i .jpg che mancano in uno di questi posti. Le foto che mancano mostrano un segnaposto: non è un errore bloccante |
 | Il sito mostra una VECCHIA versione dopo l'upload (stile o file mancanti) | Il workflow non è partito: file `.github/workflows/deploy-pages.yml` corrotto (es. riga `branches:` rovinata) oppure run rossa in Actions | Apri il file nel repo e verifica le righe `branches:` / `- main`; poi controlla la spunta verde nella tab Actions |
 | Actions rossa "Secret FIREBASE_CONFIG non impostato" | Secret mancante/vuoto | FASE 3 punto 4 |

@@ -493,3 +493,9 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
 #timer-box.big{position:fixed;inset:0;right:0;bottom:0;border-radius:0;flex-direction:column;justify-content:center;align-items:center;gap:24px;z-index:1500}
 #timer-box.big #timer-val{font-size:clamp(90px,22vw,180px)}
 #timer-box.big>div:first-child>div:first-child{font-size:16px}
+
+/* ===== v18: banner "Il tuo codice PRO è pronto — Attiva ora" ===== */
+.pro-banner{background:var(--pri);color:#fff;padding:12px 0;border-radius:0 0 24px 24px;box-shadow:0 6px 18px rgba(43,63,240,.25);position:relative;z-index:15}
+.pro-banner .btn{background:var(--acc);color:#12182B;border:none;font-weight:700}
+.pro-banner .btn:hover{filter:brightness(1.05)}
+.pro-banner .chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
