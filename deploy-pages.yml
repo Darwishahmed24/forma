@@ -1,0 +1,107 @@
+# Deploy FORMA 400 su GitHub Pages — configurazione Firebase iniettata dal Secret, mai nel repository.
+#
+# Come funziona: il workflow genera al volo "firebase-config.js" contenente
+# l'oggetto firebaseConfig COMPLETO (apiKey, authDomain, projectId, appId, ...)
+# preso dal Secret FIREBASE_CONFIG, subito prima della pubblicazione.
+# Il file NON esiste nel repository e l'app lo carica prima di main.js.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Genera firebase-config.js dal Secret
+        env:
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_CONFIG" ]; then
+            echo "::error::Secret FIREBASE_CONFIG non impostato. Aggiungilo in Settings > Secrets and variables > Actions > Repository secrets: deve contenere l'oggetto firebaseConfig copiato dalla Console Firebase (Impostazioni progetto > General > Le tue app > Config)."
+            exit 1
+          fi
+          # Il Secret può contenere l'oggetto JSON con eventuali "const firebaseConfig = " attorno:
+          # si tiene soltanto il contenuto tra la prima { e l'ultima }.
+          CFG=$(printf '%s' "$FIREBASE_CONFIG" | tr -d '\n' | sed -e 's/^[^{]*//' -e 's/[^}]*$//')
+          if ! printf '%s' "$CFG" | python3 -c '
+                  import json, sys
+                  d = json.load(sys.stdin)
+                  for k in ("apiKey", "projectId", "appId"):
+                      if not d.get(k):
+                          raise SystemExit(1)
+              ' 2>/dev/null; then
+            echo "::error::Il Secret FIREBASE_CONFIG non contiene un oggetto JSON valido con apiKey, projectId e appId. Copia da Console Firebase > Impostazioni progetto > General > Le tue app > Config l'intero oggetto firebaseConfig (dalla { alla })."
+            exit 1
+          fi
+          printf 'window.FORMA_FIREBASE_CONFIG = %s;\n' "$CFG" > firebase-config.js
+          echo "firebase-config.js generato dal Secret FIREBASE_CONFIG."
+
+      - name: Genera email-config.js dal Secret (invio automatico email di verifica)
+        env:
+          EMAILJS_CONFIG: ${{ secrets.EMAILJS_CONFIG }}
+        run: |
+          if [ -z "$EMAILJS_CONFIG" ]; then
+            echo "::warning::Secret EMAILJS_CONFIG non impostato: l'invio automatico del codice di verifica resta disattivato (l'app usa la richiesta manuale al gestore)."
+            printf 'window.FORMA_EMAILJS = { serviceId: "", templateId: "", publicKey: "" };\n' > email-config.js
+          else
+            ECFG=$(printf '%s' "$EMAILJS_CONFIG" | tr -d '\n' | sed -e 's/^[^{]*//' -e 's/[^}]*$//')
+            if ! printf '%s' "$ECFG" | python3 -c '
+                    import json, sys
+                    d = json.load(sys.stdin)
+                    for k in ("serviceId", "templateId", "publicKey"):
+                        if not d.get(k):
+                            raise SystemExit(1)
+                ' 2>/dev/null; then
+              echo "::error::Il Secret EMAILJS_CONFIG deve essere un oggetto JSON con serviceId, templateId e publicKey (es. {\"serviceId\":\"service_xxx\",\"templateId\":\"template_xxx\",\"publicKey\":\"xxx\"})."
+              exit 1
+            fi
+            printf 'window.FORMA_EMAILJS = %s;\n' "$ECFG" > email-config.js
+            echo "email-config.js generato dal Secret EMAILJS_CONFIG."
+          fi
+
+      - name: Controllo anti-regressione (nessuna chiave hardcoded nel sorgente)
+        run: |
+          if grep -rn "AIzaSy" --include="*.html" --include="*.js" --exclude="firebase-config.js" --exclude="email-config.js" .; then
+            echo "::error::Trovata una chiave API hardcoded nel sorgente. Rimuoverla e usare il Secret FIREBASE_CONFIG."
+            exit 1
+          fi
+          if grep -rEn "(serviceId|templateId|publicKey): *['\" ][A-Za-z0-9_-]{5,}" --include="*.html" --include="*.js" --exclude="email-config.js" . ; then
+            echo "::error::Trovate credenziali EmailJS hardcoded nel sorgente. Rimuovile e usa il Secret EMAILJS_CONFIG."
+            exit 1
+          fi
+          echo "OK: nessuna chiave API o credenziale EmailJS nel codice committato."
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
