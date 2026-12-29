@@ -1,0 +1,19 @@
+# Config generate dai Secret GitHub al deploy (MAI committare quelle reali)
+firebase-config.js
+email-config.js
+
+# PRIVATO — MAI sul repository (codici PRO in chiaro + generatore + piani)
+admin/
+sistema/
+*codici*.txt
+*codici*.json
+PLAN-*.md
+
+# Pacchetti di consegna (non servono nel repo)
+*.zip
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

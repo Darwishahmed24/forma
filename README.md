@@ -20,7 +20,7 @@ App fitness single-page (v17): generatore di schede basato su principi, **897 es
 | `ex/generic-1.jpg` | Immagine di fallback locale (le foto degli esercizi arrivano in hotlink dal Free Exercise DB) |
 | `firestore.rules` | Regole di sicurezza Firestore (pubbliche di natura: proteggono i dati) |
 | `firebase-config.example.js` | Modello VUOTO per lo sviluppo locale |
-| `.github/workflows/deploy-pages.yml` | Deploy automatico: genera la config dal Secret |
+| `.github/workflows/deploy-pages.yml` | Deploy automatico: genera `firebase-config.js` ed `email-config.js` dai Secret |
 | `.gitignore`, `README.md`, `CREDITS-FOTO.txt` | Utility e documentazione |
 
 **MAI sul repository (sono i tuoi file privati / segreti):**
@@ -28,6 +28,7 @@ App fitness single-page (v17): generatore di schede basato su principi, **897 es
 | File | Perché mai |
 |---|---|
 | `firebase-config.js` (quello reale) | Contiene la config Firebase completa; deve esistere solo come Secret `FIREBASE_CONFIG` su GitHub — il deploy lo genera da solo |
+| `email-config.js` (quello reale) | Contiene le credenziali EmailJS (serviceId, templateId, publicKey): solo come Secret `EMAILJS_CONFIG` su GitHub — il deploy lo genera da solo |
 | `admin/` (ISTRUZIONI-PRO.txt + generatore-codici-pro.html) | Contiene i **10 codici PRO in chiaro** e il generatore di nuovi codici: chi li vede attiva il PRO gratis |
 | `*.zip` di consegna | Ridondanti nel repo e confusioni possibili |
 | La **chiave Gemini personale** (API AI Studio) | Non va mai nel codice né nei Secrets: si inserisce solo dentro l'app (Sezione AI Coach) |
@@ -164,10 +165,10 @@ python3 -m http.server 8000   # oppure: npx serve .
 
 La configurazione Firebase **non è scritta da nessuna parte nel repository**:
 
-- **Produzione (GitHub Pages)**: il workflow `deploy-pages.yml` genera `firebase-config.js` al volo usando il Secret **`FIREBASE_CONFIG`** (l'oggetto completo: apiKey, authDomain, projectId, appId...) e lo pubblica insieme al sito. Il file non viene mai committato.
+- **Produzione (GitHub Pages)**: il workflow `deploy-pages.yml` genera `firebase-config.js` al volo usando il Secret **`FIREBASE_CONFIG`** (l'oggetto completo: apiKey, authDomain, projectId, appId...) e `email-config.js` dal Secret **`EMAILJS_CONFIG`** (credenziali EmailJS per l'invio automatico del codice di verifica; se il Secret manca, l'invio automatico resta disattivato e si usa la richiesta manuale). Nessuno dei due file viene mai committato.
 - **Sviluppo locale**: copia `firebase-config.example.js` in `firebase-config.js`, incolla la tua configurazione (`.gitignore` lo esclude dal commit).
 - **Senza configurazione** l'app funziona in modalità ospite (niente salvataggio); alla registrazione appare un messaggio che spiega esattamente cosa manca.
-- Il workflow **fallisce di proposito** (build rossa) se il Secret manca o se trova una chiave hardcoded nel codice: così una API key non può finire online per sbaglio.
+- Il workflow **fallisce di proposito** (build rossa) se il Secret manca o se trova una chiave Firebase o credenziali EmailJS hardcoded nel codice: così nessun segreto può finire online per sbaglio.
 
 ## Privacy e multi-utente
 

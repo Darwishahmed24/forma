@@ -872,11 +872,17 @@ const AZIENDA_EMAIL='darwishsj26@gmail.com'; // Email aziendale: mittente del co
         Content: Ciao {{user_name}}, il tuo codice è {{code}}. Scade alle {{expires}}.
       → copia il TEMPLATE ID
    4) Account → General → copia la PUBLIC KEY
-   5) Incolla i tre valori qui sotto (sono dati pubblici, non segreti).
-   Se i campi restano vuoti l'app usa la modalità di riserva (mailto al gestore);
+   5) Metti i tre valori nel Secret GitHub EMAILJS_CONFIG come oggetto JSON:
+      {"serviceId":"service_xxx","templateId":"template_xxx","publicKey":"xxx"}
+      Al deploy il workflow genera email-config.js (window.FORMA_EMAILJS) dal
+      Secret: le credenziali NON restano nel repository (come per Firebase).
+   Se il Secret manca l'app usa la modalità di riserva (mailto al gestore);
    il documento "verifications" su Firestore resta in ogni caso come audit log.
    ============================================================================ */
-const EMAILJS={serviceId:'service_nn5x7nq',templateId:'template_uwxc475',publicKey:'hppl89FuOY_ZgGZlC'};
+/* Credenziali EmailJS: MAI nel sorgente committato. Arrivano da email-config.js
+   generato al deploy dal Secret EMAILJS_CONFIG; in locale si può creare a mano
+   copiando firebase-config.example.js come modello (o restano vuote). */
+const EMAILJS={serviceId:'',templateId:'',publicKey:''};
 /* Override a runtime (anche per test): window.FORMA_EMAILJS={serviceId,templateId,publicKey} */
 const getEmailJs=()=>Object.assign(EMAILJS,(typeof window!=='undefined'&&window.FORMA_EMAILJS)||{});
 const isEmailJsConfigured=()=>{const E=getEmailJs();return !!(E.serviceId&&E.templateId&&E.publicKey);};
@@ -910,34 +916,46 @@ function activatePro(raw){
   const code=normProCode(raw);
   if(!code){toast('Scrivi il codice PRO ricevuto.');return false;}
   const h=sha256hex(code);
-  if(!h||!PRO_HASHES.includes(h)){
+  const cloud=!!(window.FormaCloud&&window.FormaCloud.available()&&currentUid);
+  /* Il codice è valido se: (a) è nella lista storica PRO_HASHES, oppure
+     (b) c'è il cloud e la transazione su proCodes/{hash} trova il documento
+     PRESET dall'admin (userId vuoto, used:false). Un codice casuale non può
+     passare: offline serve l'hash noto, online serve il documento admin. */
+  if(!h||(!PRO_HASHES.includes(h)&&!cloud)){
     toast('⛔ Codice PRO non valido. Controlla e riprova (es. METRA-XXXX-XXXX).');
     return false;
   }
   /* Codice MONOUSO: vincolo permanente all'account al primo riscatto valido.
      Se il cloud è disponibile il vincolo vive su Firestore (proCodes/{hash}),
-     altrimenti resta locale sul profilo. Audit log locale + cloud. */
-  const doLocalActivate=()=>{
-    st.pro={active:true,code,date:todayStr(),hash:h,expires:new Date(Date.now()+365*86400000).toISOString().slice(0,10)};
+     altrimenti resta locale sul profilo. Audit log locale + cloud.
+     DURATA dal documento admin: prova=14 gg, mese=30 gg, anno=365 gg
+     (default 365 per i codici storici senza durata). */
+  const GIORNI_PRO={prova:14,mese:30,anno:365};
+  const doLocalActivate=(durata)=>{
+    const gg=GIORNI_PRO[durata]||365;
+    st.pro={active:true,code,date:todayStr(),hash:h,durata:durata||'anno',expires:new Date(Date.now()+gg*86400000).toISOString().slice(0,10)};
     st.onboarded=true;
     st.proAudit=st.proAudit||[];
     st.proAudit.push({code,date:new Date().toISOString(),uid:currentUid||'locale',via:window.FormaCloud&&window.FormaCloud.available()?'cloud':'locale'});
     save();proUI();
     renderCourse();
-    toast('⭐ PRO attivato! Corso Sistema METRA e spazio personale sbloccati.');
+    toast('⭐ PRO attivato! Corso Sistema METRA e spazio personale sbloccati (valido fino al '+st.pro.expires+').');
   };
-  if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){
+  if(cloud){
     toast('⏳ Verifica codice PRO (monouso)...');
     window.FormaCloud.claimProCode(h,currentUid,cloudEmail||currentUser).then(res=>{
-      if(res.ok){ doLocalActivate(); }
+      if(res.ok){ doLocalActivate(res.durata); }
       else if(res.reason==='used'){
-        toast('⛔ Codice già usato: è vincolato in modo permanente a un altro account. '+(res.you?'(era già attivato su questo profilo)':''));
-        if(res.you) doLocalActivate();
-      }else{
-        doLocalActivate();
+        toast('⛔ Codice già usato: è vincolato in modo permanente a un altro account.');
+      }else if(res.reason==='sconosciuto'){
+        toast('⛔ Codice PRO non riconosciuto: chiedi al gestore un codice attivo.');
+      }else if(PRO_HASHES.includes(h)){
+        doLocalActivate(res.durata);
         toast('⚠️ Verifica cloud non riuscita ('+(res.reason||'rete')+'): PRO attivato localmente sul tuo profilo.');
+      }else{
+        toast('⚠️ Verifica cloud non riuscita ('+(res.reason||'rete')+'): riprova quando la connessione torna.');
       }
-    }).catch(()=>doLocalActivate());
+    }).catch(()=>{ if(PRO_HASHES.includes(h)){doLocalActivate();} else {toast('⚠️ Verifica cloud non riuscita: riprova quando la connessione torna.');} });
     return true;
   }
   doLocalActivate();
@@ -5190,6 +5208,10 @@ window.FormaCloud = {
      VINCOLA il codice all'account (userId) e lo invalida per tutti gli altri.
      Audit log lato cloud nel documento stesso (usedBy/usedEmail/usedAt). */
   async claimProCode(hash, uid, email) {
+    /* Email mascherata nel documento: proCodes è leggibile da qualunque utente
+       autenticato (serve alla transazione di riscatto), quindi niente email
+       complete in chiaro dentro il documento. */
+    const maskEmail = e => { e = String(e || ''); const at = e.indexOf('@'); return at > 0 ? e.slice(0, 2) + '***' + e.slice(at) : ''; };
     if (!(await formaCloudInit())) return { ok: false, reason: 'nocloud' };
     const { runTransaction, doc, getDoc, setDoc } = formaCloudSDK.fs;
     const ref = doc(formaCloudSDK.db, 'proCodes', hash);
@@ -5198,17 +5220,19 @@ window.FormaCloud = {
         const snap = await tx.get(ref);
         if (snap.exists()) {
           const d = snap.data();
-          if (d.userId === uid) return { ok: true, reason: 'already-yours' };
+          if (d.userId === uid) return { ok: true, reason: 'already-yours', durata: d.durata || '' };
           /* Documento "preset" creato dall'admin (userId vuoto, used:false):
              può essere riscattato dal PRIMO utente che lo usa. */
           if (!d.userId && !d.used) {
-            tx.set(ref, Object.assign({}, d, { userId: uid, email: email || '', used: true, usedAt: new Date().toISOString(), prevUsedAt: d.usedAt || '' }));
-            return { ok: true, reason: 'first' };
+            tx.set(ref, Object.assign({}, d, { userId: uid, email: maskEmail(email), used: true, usedAt: new Date().toISOString(), prevUsedAt: d.usedAt || '' }));
+            return { ok: true, reason: 'first', durata: d.durata || '' };
           }
           return { ok: false, reason: 'used', you: d.userId === uid };
         }
-        tx.set(ref, { userId: uid, email: email || '', used: true, usedAt: new Date().toISOString() });
-        return { ok: true, reason: 'first' };
+        /* Nessun documento = codice non emesso dall'admin → RIFIUTATO.
+           (Prima qui veniva creato un documento per QUALSIASI codice nuovo:
+           così il controllo admin su Firestore non aveva alcun effetto.) */
+        return { ok: false, reason: 'sconosciuto' };
       });
     } catch (err) {
       console.warn('[FORMA] claimProCode:', err);
