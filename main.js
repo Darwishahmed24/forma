@@ -365,7 +365,8 @@ function buildSubRequestUrl(piano){
     'Ruolo: '+roleName(role),
     'Piano richiesto: '+pl.nome,
     'Prezzo: '+pl.prezzo(P),
-    (piano==='prova'?'Promo di prova: i primi 2 mesi a '+P.promo+' €/mese, poi si sceglie mensile o annuale.':''),
+    (piano==='prova'?'Prova gratuita: 7 giorni gratis, poi si sceglie Start (20 € per 3 mesi) o un abbonamento normale.':''),
+    (piano==='start'?'Offerta Start: 20 € in tutto per i primi 3 mesi, poi si sceglie un abbonamento normale.':''),
     'Nome utente: '+(currentUser||'—'),
     'ID utente: '+(currentUid||'non ancora registrato'),
     'Email verificata: '+(st.verification&&st.verification.done?'SÌ':'NO'),
@@ -427,7 +428,8 @@ function sendSubRequest(piano,tipo){
    concede il codice PRO, con cui si sblocca tutto.
    ============================================================================ */
 const Piani={
-  prova:{nome:'Prova (2 mesi promo)',desc:'Attivazione di prova: i primi 2 mesi al prezzo promo del tuo ruolo, poi decidi mensile o annuale.',prezzo:P=>`primi 2 mesi a ${P.promo} €/mese`,tag:'🧪'},
+  prova:{nome:'Prova gratuita (7 giorni)',desc:'7 giorni gratis con tutto il PRO attivo: alla scadenza scegli l\'offerta Start o uno degli abbonamenti normali.',prezzo:P=>'gratis per 7 giorni',tag:'🧪'},
+  start:{nome:'Start — primi 3 mesi',desc:'Offerta lancio: 20 € IN TUTTO per i primi 3 mesi (≈6,67 €/mese). Alla scadenza passi agli abbonamenti normali.',prezzo:P=>'20 € in tutto per 3 mesi',tag:'🚀'},
   mensile:{nome:'Mensile',desc:'Rinnovo mensile, senza vincoli: cancelli quando vuoi.',prezzo:P=>`${P.mese} €/mese`,tag:'📅'},
   annuale:{nome:'Annuale',desc:'Il piano completo: 12 mesi al prezzo annuo (equivalente a ~2 mesi di vantaggio rispetto al mensile).',prezzo:P=>`${P.anno} €/anno ≈ ${Math.round(P.anno/12)} €/mese`,tag:'📆'}
 };
@@ -435,7 +437,13 @@ let obRole=null, obStep='roles', obPlan='annuale';
 function openOnboarding(force){
   const d=$('#ob-dlg'); if(!d)return;
   if(!obRole)obRole=st.role||'individuale';
-  obStep=!currentUser?'roles':(st.verification&&st.verification.done?'plans':'verify');
+  /* v20 fix (ordine giusto del percorso): PRIMA l'account, POI il ruolo, POI
+     la verifica email, POI il piano PRO. Con l'account appena creato (email o
+     Google) l'onboarding parte SEMPRE dal passo RUOLO finché non è completato
+     (onboarded=true solo dopo richiesta piano inviata o codice attivato). */
+  obStep=!currentUser?'roles'
+    :(st.onboarded?((st.verification&&st.verification.done)?'plans':'verify')
+                  :'roles');
   renderOb();
   if(d.open&&!force)return;
   d.showModal();
@@ -872,9 +880,10 @@ function normProCode(s){return String(s||'').toUpperCase().replace(/\s+/g,'').re
 const isPro=()=>!!(st.pro&&st.pro.active&&currentUser);
 
 /* ============================================================================
-   RUOLI E PIANI (v16): coach | allenato | individuale. Prezzi differenziati
-   con promo lancio (primi 2 mesi scontati). AZIENDA_EMAIL è l'indirizzo che
-   riceve le richieste di abbonamento: sostituiscilo con quello reale.
+   RUOLI E PIANI (v20): coach | allenato | individuale. Prezzi differenziati per
+   ruolo; il percorso abbonamento è: 7 giorni di PROVA GRATUITA → offerta
+   START (20 € in tutto per i primi 3 mesi) → abbonamenti normali (mensile o
+   annuale per ruolo). AZIENDA_EMAIL è l'indirizzo che riceve le richieste.
    ============================================================================ */
 const AZIENDA_EMAIL='darwishsj26@gmail.com'; // Email aziendale: mittente del codice di verifica e destinataria delle richieste
 
@@ -925,9 +934,9 @@ async function sendVerificationEmail(code,exp,toEmail){
   }catch(e){return {ok:false,reason:e.message||'rete'};}
 }
 const ROLES={
-  coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200,promo:15},
-  allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150,promo:10},
-  individuale:{label:'🏃 Sportivo individuale',brief:'Interfaccia standard di FORMA, senza flussi di collegamento coach/clienti.',mese:12,anno:100,promo:5}
+  coach:{label:'🎯 Allenatore (PT / Coach)',brief:'Selettore clienti, modifica schede dei clienti, log attività, chat PT↔atleta.',mese:24,anno:200},
+  allenato:{label:'🤝 Allenato (segue un PT)',brief:'Collegamento al coach via richiesta Push, scheda gestita dal coach, chat dedicata.',mese:18,anno:150},
+  individuale:{label:'🏃 Sportivo individuale',brief:'Interfaccia standard di FORMA, senza flussi di collegamento coach/clienti.',mese:12,anno:100}
 };
 const roleName=r=>ROLES[r]?ROLES[r].label.replace(/^[^\s]+\s/,''):r;
 /* Attivazione diagnostica: il ruolo "allenato/coach" non cambia i permessi lato
@@ -948,9 +957,9 @@ function activatePro(raw){
   /* Codice MONOUSO: vincolo permanente all'account al primo riscatto valido.
      Se il cloud è disponibile il vincolo vive su Firestore (proCodes/{hash}),
      altrimenti resta locale sul profilo. Audit log locale + cloud.
-     DURATA dal documento admin: prova=14 gg, mese=30 gg, anno=365 gg
-     (default 365 per i codici storici senza durata). */
-  const GIORNI_PRO={prova:14,mese:30,anno:365};
+     DURATA dal documento admin: prova=7 gg (gratuita), start=90 gg (20 € i
+     3 mesi), mese=30 gg, anno=365 gg (default 365 per i codici storici). */
+  const GIORNI_PRO={prova:7,start:90,mese:30,anno:365};
   const doLocalActivate=(durata)=>{
     const gg=GIORNI_PRO[durata]||365;
     st.pro={active:true,code,date:todayStr(),hash:h,durata:durata||'anno',expires:new Date(Date.now()+gg*86400000).toISOString().slice(0,10)};
@@ -967,6 +976,11 @@ function activatePro(raw){
       if(res.ok){ doLocalActivate(res.durata); }
       else if(res.reason==='used'){
         toast('⛔ Codice già usato: è vincolato in modo permanente a un altro account.');
+      }else if(res.reason==='permission-denied'){
+        /* v20: le regole Firestore pubblicate in Console sono vecchie (senza la
+           regola di update dei proCodes presetati) o bloccano il riscatto:
+           il messaggio ora lo dice chiaramente al gestore. */
+        toast('⛔ Attivazione bloccata dalle regole Firestore (permission-denied): il gestore deve pubblicare le regole v20 (Console Firebase → Firestore Database → Rules → Pubblica) e poi va riprovato.');
       }else if(res.reason==='sconosciuto'){
         toast('⛔ Codice PRO non riconosciuto: chiedi al gestore un codice attivo.');
       }else if(PRO_HASHES.includes(h)){
@@ -2336,6 +2350,10 @@ async function commonsPhoto(q){
     });
     if(!best)return '';
     try{
+      /* v20 fix (immagini AI rotte): Wikimedia restituisce 404 quando si
+         chiede un'anteprima (thumb) più GRANDE dell'originale. Se l'immagine
+         è già ≤960px di larghezza si usa l'originale, mai il thumb. */
+      if(best.width<=960)return best.url;
       const u=new URL(best.url);
       const parts=u.pathname.split('/').filter(Boolean).map(decodeURIComponent); // wikipedia/commons/x/yy/File.jpg
       const file=parts[parts.length-1];
@@ -3676,7 +3694,17 @@ $('#auth-google')?.addEventListener('click', async () => {
       toast('🔁 Reindirizzamento a Google in corso...');
       return; // la pagina riparte e completa il login al ritorno
     }
-    if(res && res.uid) await finishCloudLogin(res);
+    if(res && res.uid){
+      await finishCloudLogin(res);
+      /* v20 fix: con Google il ruolo NON lo decide Google: il percorso resta
+         account → ruolo → verifica email → piano. Se in "Registrati" era già
+         stato selezionato un ruolo (es. Personal Trainer) lo usiamo come
+         pre-selezione, ma l'onboarding si apre comunque per confermarlo. */
+      if(!st.onboarded){
+        if(authMode==='register'&&authRoleSel){st.role=authRoleSel;save();}
+        openOnboarding(true);
+      }
+    }
   }catch(e){
     const code = String((e && e.code) || '');
     const msgs = {
@@ -4278,7 +4306,7 @@ function openSubDialog(){
     else if(exp&&days<=30)proState=`⭐ PRO attivo dal ${st.pro.date} — <span style="color:var(--warn);font-weight:700">scade tra ${days} giorni (${st.pro.expires})</span>`;
     else proState=`⭐ PRO attivo dal ${st.pro.date}${exp?` — scade il ${st.pro.expires}`:''}`;
   }else proState='🔵 Zona base — in attesa del codice PRO (dopo la richiesta del piano)';
-  const reqs=(st.proRequests||[]).slice(-5).reverse().map(q=>`<div class="hist-item"><div><b>${({prova:'🧪 Prova',mensile:'📅 Mensile',annuale:'📆 Annuale'}[q.piano]||q.piano||'—')}</b> — ${q.date?q.date.slice(0,10):''}</div><span class="mu">inviata</span></div>`).join('')||'<div class="mu" style="font-size:12px">Nessuna richiesta inviata.</div>';
+  const reqs=(st.proRequests||[]).slice(-5).reverse().map(q=>`<div class="hist-item"><div><b>${({prova:'🧪 Prova gratuita 7gg',start:'🚀 Start 3 mesi (20 €)',mensile:'📅 Mensile',annuale:'📆 Annuale'}[q.piano]||q.piano||'—')}</b> — ${q.date?q.date.slice(0,10):''}</div><span class="mu">inviata</span></div>`).join('')||'<div class="mu" style="font-size:12px">Nessuna richiesta inviata.</div>';
   let backup='';
   if(st.lastExport){
     const days=Math.floor((now-Date.parse(st.lastExport))/86400000);
@@ -5690,6 +5718,12 @@ window.addEventListener('focus', () => { window.syncActiveUserFromCloud(); });
     if (res && res.uid) {
       await finishCloudLogin(res);
       toast('🔓 Accesso Google completato! Dati sincronizzati dal cloud.');
+      /* v20 fix: anche dal ritorno del redirect Google si completa il percorso
+         account → ruolo → verifica → piano (come per il login popup). */
+      if(!st.onboarded){
+        if(authMode==='register'&&authRoleSel){st.role=authRoleSel;save();}
+        openOnboarding(true);
+      }
     }
     const ok = await formaCloudInit();
     if (!ok) return;

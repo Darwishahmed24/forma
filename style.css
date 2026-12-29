@@ -467,6 +467,9 @@ nav{align-items:center}
 .pt-msg.coach{background:var(--pri);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 .pt-msg.athlete{background:var(--cd);border:1px solid var(--ln);align-self:flex-start;border-bottom-left-radius:4px}
 .msg-time{display:block;font-size:10.5px;color:var(--mu);margin-top:4px;text-align:right}
+/* v20: l'orario nei messaggi INVIATI (bolla blu --pri) era quasi invisibile:
+   ora è bianco semi-trasparente, leggibile sul blu */
+.msg.usr .msg-time{color:rgba(255,255,255,.85)}
 .pt-msg .msg-time{color:rgba(255,255,255,.75)}
 .pt-msg .msg-time.unread{color:var(--acc)}
 .pt-in{display:flex;gap:8px}

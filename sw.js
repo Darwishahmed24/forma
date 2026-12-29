@@ -7,7 +7,7 @@
      guardi un esercizio viene salvata, poi funziona offline.
    - Firebase/API Gemini: SEMPRE rete (nessun cache).
    ============================================================ */
-const VERSION='forma-v19';
+const VERSION='forma-v20';
 const SHELL=[
   './','index.html','style.css','main.js','freedb.js','corso.js','media.js',
   'manifest.json','icons/icon-192.png','icons/icon-512.png','icons/icon-512-maskable.png'
@@ -41,7 +41,7 @@ self.addEventListener('fetch',ev=>{
         const copy=res.clone();
         caches.open(VERSION).then(c=>c.put(ev.request,copy));
         return res;
-      }).catch(()=>caches.match('ex/generic-1.jpg')))
+      }).catch(()=>new Response('',{status:404})))
     );
     return;
   }
