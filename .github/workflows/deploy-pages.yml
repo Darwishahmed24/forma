@@ -81,7 +81,7 @@ jobs:
             echo "::error::Trovata una chiave API hardcoded nel sorgente. Rimuoverla e usare il Secret FIREBASE_CONFIG."
             exit 1
           fi
-          if grep -rEn "(serviceId|templateId|publicKey): *['\" ][A-Za-z0-9_-]{5,}" --include="*.html" --include="*.js" --exclude="email-config.js" --exclude="email-config.example.js" --exclude="*.example.js" . ; then
+          if grep -rEn "(serviceId|templateId|publicKey): *['\" ][A-Za-z0-9_-]{5,}" --include="*.html" --include="*.js" --exclude="email-config.js" . ; then
             echo "::error::Trovate credenziali EmailJS hardcoded nel sorgente. Rimuovile e usa il Secret EMAILJS_CONFIG."
             exit 1
           fi
