@@ -71,7 +71,7 @@
               <a href="#pesate">📂 Area Personale</a>
               <a href="#" id="np-export">💾 Esporta profilo (.json)</a>
               <a href="#" id="np-import">📂 Importa profilo</a>
-              <a href="#" id="np-onboard">🎓 Ruolo & Abbonamento</a>
+              <a href="#" id="np-onboard">🎓 Abbonamento</a>
               <a href="#" id="np-sub">💳 Il mio abbonamento</a>
               <a href="#privacy">📜 Normativa privacy & dati</a>
               <a href="#termini">📄 Termini di servizio</a>
@@ -834,7 +834,7 @@
       <label>Password<input type="password" id="auth-pass" required placeholder="••••••••" autocomplete="current-password"></label>
       <div id="forgot-wrap" style="display:none;text-align:right"><a href="#" id="forgot-link" style="font-size:12.5px;color:var(--pri);font-weight:700;text-decoration:none">🔒 Password dimenticata?</a></div>
       <div id="auth-role-wrap" style="display:none">
-        <label style="font-size:13px;font-weight:700;display:block;margin-bottom:4px">🎯 Chi sei? Scegli il tuo ruolo (potrai cambiarlo nel tuo Profilo)</label>
+        <label style="font-size:13px;font-weight:700;display:block;margin-bottom:4px">🎯 Chi sei? Scegli il tuo ruolo (definitivo: una volta registrato non si può più cambiare)</label>
         <div class="chips" id="auth-role-chips">
           <button type="button" class="chip" data-authrole="coach" title="PT / Coach: gestisce schede e log dei clienti collegati">🎯 Allenatore (PT / Coach)</button>
           <button type="button" class="chip" data-authrole="allenato" title="Atleta seguito da un PT: si collega al coach con richiesta Push">🤝 Allenato (segue un PT)</button>
@@ -886,7 +886,7 @@
 
     <!-- PASSO 1: RUOLO -->
     <div id="ob-roles-wrap" style="display:grid;gap:12px">
-      <p class="mu" style="margin:0;font-size:13px"><b>Passo 1 di 3</b> — Chi sei? Prezzi e pannelli si adattano al ruolo.</p>
+      <p class="mu" style="margin:0;font-size:13px"><b>Passo 1 di 3</b> — Chi sei? Prezzi e pannelli si adattano al ruolo. <b>Si sceglie una volta sola</b>: dopo la conferma il ruolo resta fisso sull'account.</p>
       <div class="ob-roles" id="ob-roles"></div>
       <button class="btn" id="ob-roles-next" style="justify-content:center">Continua ➜</button>
     </div>
@@ -916,7 +916,7 @@
 
     <!-- ATTESA CODICE -->
     <div id="ob-wait" style="display:none">
-      <p class="pi-card" style="font-size:14px">✅ Richiesta inviata! <b>Sei nella zona base</b>: puoi esplorare la libreria, generare schede e usare i calcolatori. Appena l'amministratore approva, il <b>codice PRO arriva qui dentro</b>: compare il banner «⭐ Attiva ora» e la campanella 🔔 — un tocco e si sblocca tutto (corso con test, spazio personale, dieta, AI avanzata con azioni dirette, pannelli coach/clienti). Puoi anche aspettare l'email aziendale e inserire il codice dal pulsante ⭐ PRO in alto (o da Profilo → Ruolo & Abbonamento).</p>
+      <p class="pi-card" style="font-size:14px">✅ Richiesta inviata! <b>Sei nella zona base</b>: puoi esplorare la libreria, generare schede e usare i calcolatori. Appena l'amministratore approva, il <b>codice PRO arriva qui dentro</b>: compare il banner «⭐ Attiva ora» e la campanella 🔔 — un tocco e si sblocca tutto (corso con test, spazio personale, dieta, AI avanzata con azioni dirette, pannelli coach/clienti). Puoi anche aspettare l'email aziendale e inserire il codice dal pulsante ⭐ PRO in alto (o da Profilo → Abbonamento).</p>
       <button class="btn" id="ob-wait-close" style="margin-top:12px">Ho capito, chiudi</button>
     </div>
   </div>

@@ -137,8 +137,10 @@ const defaultState = () => ({
   pro:{active:false,code:'',date:'',expires:''}, corso:{}, wGoal:3,
   schede:[], schedaCur:'',
   /* v16: ruoli (coach | allenato | individuale), onboarding, consensi privacy,
-     telemetria locale, storico chat AI archiviate (TTL 30 giorni), collegamenti. */
-  role:'individuale', onboarded:false, migratedV17:false,
+     telemetria locale, storico chat AI archiviate (TTL 30 giorni), collegamenti.
+     v20: roleConfirmed = il ruolo è stato scelto UNA volta (alla registrazione
+     o al primo accesso con Google) e NON è più selezionabile. */
+  role:'individuale', onboarded:false, migratedV17:false, roleConfirmed:false,
   verification:{done:false,hash:'',exp:0,attempts:0},
   coachTemplates:[], recent:[], sort:'rel', bodyTarget:null, quizStreak:null,
   lastExport:'', storeWait:false,
@@ -184,6 +186,8 @@ function loadUserState(){
       schedaCur:typeof s.schedaCur==='string'?s.schedaCur:'',
       role:['coach','allenato','individuale'].includes(s.role)?s.role:'individuale',
       onboarded:!!s.onboarded,
+      /* v20: gli account già esistenti (onboarded) considerano il ruolo fissato */
+      roleConfirmed:!!s.roleConfirmed||!!s.onboarded,
       migratedV17:!!s.migratedV17,
       verification:(s.verification&&typeof s.verification==='object')?Object.assign({done:false,hash:'',exp:0,attempts:0},s.verification):{done:false,hash:'',exp:0,attempts:0},
       /* v17 hotfix: il codice in chiaro non deve mai stare nel profilo */
@@ -437,13 +441,12 @@ let obRole=null, obStep='roles', obPlan='annuale';
 function openOnboarding(force){
   const d=$('#ob-dlg'); if(!d)return;
   if(!obRole)obRole=st.role||'individuale';
-  /* v20 fix (ordine giusto del percorso): PRIMA l'account, POI il ruolo, POI
-     la verifica email, POI il piano PRO. Con l'account appena creato (email o
-     Google) l'onboarding parte SEMPRE dal passo RUOLO finché non è completato
-     (onboarded=true solo dopo richiesta piano inviata o codice attivato). */
-  obStep=!currentUser?'roles'
-    :(st.onboarded?((st.verification&&st.verification.done)?'plans':'verify')
-                  :'roles');
+  /* v20: il RUOLO si sceglie UNA volta sola — alla registrazione (chip nel
+     modal account) o, per Google, al primo accesso. Una volta confermato
+     (roleConfirmed) il dialog salta il passo ruolo per sempre e riprende da
+     verifica email / piano (l'account esiste, il ruolo resta quello). */
+  obStep=(!currentUser||!st.roleConfirmed)?'roles'
+    :((st.verification&&st.verification.done)?'plans':'verify');
   renderOb();
   if(d.open&&!force)return;
   d.showModal();
@@ -474,6 +477,9 @@ function selectObRole(k){
 }
 function obNextFromRoles(){
   st.role=obRole||'individuale';
+  /* v20: la conferma del ruolo è UNA TANTUM: dopo questo passo il ruolo resta
+     fisso (il dialog riprenderà da verifica email / piano, mai da ruolo). */
+  st.roleConfirmed=true;
   if(st.consenso)st.consenso.chat=true;
   save();updateAuthUI();
   if(!currentUser){
@@ -736,7 +742,7 @@ function updateAuthUI(){
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="chip" id="export-profile-btn" style="color:var(--pri);font-size:12px;padding:5px 12px" title="Scarica backup completo di credenziali, schede, pesate, storico e dieta">💾 Esporta Profilo (.json)</button>
           <button class="chip" id="import-profile-btn" style="font-size:12px;padding:5px 12px" title="Carica un file backup profilo JSON">📂 Importa Profilo</button>
-          <button class="chip" id="onboard-btn" style="color:var(--pri);font-size:12px;padding:5px 12px" title="Cambia ruolo o piano">🎓 Ruolo & Abbonamento</button>
+          <button class="chip" id="onboard-btn" style="color:var(--pri);font-size:12px;padding:5px 12px" title="Il tuo abbonamento: verifica email, piano e stato PRO">🎓 Abbonamento</button>
         </div>`;
     }
     if(npGuest)npGuest.style.display='none';
@@ -3476,7 +3482,7 @@ function currentPayload(){
     bodyTarget:st.bodyTarget||null, quizStreak:st.quizStreak||null,
     lastExport:st.lastExport||'', storeWait:!!st.storeWait,
     schede:Array.isArray(st.schede)?st.schede:[], schedaCur:st.schedaCur||'',
-    role:st.role||'individuale', onboarded:!!st.onboarded, migratedV17:!!st.migratedV17,
+    role:st.role||'individuale', onboarded:!!st.onboarded, roleConfirmed:!!st.roleConfirmed, migratedV17:!!st.migratedV17,
     verification:(()=>{const v=Object.assign({},st.verification||{done:false,hash:'',exp:0,attempts:0});delete v.localCode;return v;})(),
     consenso:st.consenso||{accessi:false,azioni:false,chat:false},
     telemetry:(st.telemetry||[]).slice(-TELEMETRY_MAX), chatSessions:(st.chatSessions||[]).slice(0,10),
@@ -3621,9 +3627,10 @@ $('#auth-form').addEventListener('submit', async ev => {
       try{
         const cred = await window.FormaCloud.authRegister(ident, pass);
         await finishCloudLogin({ uid: cred.uid, email: isEmail ? ident : '' }, ident);
-        /* Ruolo scelto durante la registrazione + onboarding: verifica email,
-           poi piano (prova/mensile/annuale), poi zona base in attesa del codice */
+        /* v20: il ruolo scelto durante la registrazione è DEFINITIVO (una sola
+           volta): l'onboarding riprende da verifica email → piano PRO. */
         st.role=authRoleSel||'individuale';
+        st.roleConfirmed=true;
         st.onboarded=false;
         save();
         updateAuthUI();
@@ -3697,11 +3704,12 @@ $('#auth-google')?.addEventListener('click', async () => {
     if(res && res.uid){
       await finishCloudLogin(res);
       /* v20 fix: con Google il ruolo NON lo decide Google: il percorso resta
-         account → ruolo → verifica email → piano. Se in "Registrati" era già
-         stato selezionato un ruolo (es. Personal Trainer) lo usiamo come
-         pre-selezione, ma l'onboarding si apre comunque per confermarlo. */
+         account → ruolo (una volta sola) → verifica email → piano. Se in
+         "Registrati" era già stato selezionato un ruolo (es. Personal Trainer)
+         lo fisseremo qui come ruolo definitivo; altrimenti l'onboarding lo
+         chiede UNA volta e poi non più. */
       if(!st.onboarded){
-        if(authMode==='register'&&authRoleSel){st.role=authRoleSel;save();}
+        if(!st.roleConfirmed&&authMode==='register'&&authRoleSel){st.role=authRoleSel;st.roleConfirmed=true;save();}
         openOnboarding(true);
       }
     }
@@ -4740,8 +4748,8 @@ function renderRoleBanner(){
   if(!st.onboarded){
     const v=st.verification||{};
     const step=(v.done)
-      ?'✅ Email verificata — manca solo il piano: scegli prova, mensile o annuale e invia la richiesta.'
-      :'verifica l\'email con il codice ricevuto, invia la richiesta del piano (prova / mensile / annuale) e inserisci il codice PRO quando lo ricevi.';
+      ?'✅ Email verificata — manca solo il piano: scegli prova gratuita (7 giorni), Start (3 mesi 20 €), mensile o annuale e invia la richiesta.'
+      :'verifica l\'email con il codice ricevuto, invia la richiesta del piano (prova gratuita / Start 3 mesi / mensile / annuale) e inserisci il codice PRO quando lo ricevi.';
     el.innerHTML=`<div class="weigh-banner" style="border-color:var(--pri)"><div><b>🎓 Completa l'attivazione:</b> ${step}</div><button class="btn" style="padding:7px 14px;font-size:13px" id="banner-onboard-btn">Continua</button></div>`;
   }else el.innerHTML='';
 }
@@ -4758,7 +4766,10 @@ async function ensureLinkCode(){
     save();
   }
   if(window.FormaCloud&&window.FormaCloud.available()&&currentUid){
-    try{await window.FormaCloud.ensureLinkCode(st.linkCode,currentUid,currentUser);}catch(e){}
+    /* v20: il documento linkCodes include anche il RUOLO (self-dichiarato
+       dall'atleta sul SUO documento): serve al coach per capire subito se
+       l'atleta può confermare il collegamento (solo ruolo "Allenato"). */
+    try{await window.FormaCloud.ensureLinkCode(st.linkCode,currentUid,currentUser,st.role||'individuale');}catch(e){}
   }
   return st.linkCode;
 }
@@ -4884,7 +4895,11 @@ async function coachAddClient(){
     if(rec.uid===currentUid)return toast('Non puoi collegarti a te stesso');
     const id=convId(currentUid,rec.uid);
     await window.FormaCloud.createLink(id,{coach:currentUid,coachName:currentUser,athlete:rec.uid,athleteName:rec.name||'Atleta',users:[currentUid,rec.uid],status:'pending',requestedBy:'coach',createdAt:new Date().toISOString()});
-    toast('🔔 Richiesta Push inviata a '+(rec.name||'atleta')+': sarà attiva SOLO dopo la sua conferma esplicita.');
+    /* v20: l'atleta vede il box di conferma SOLO con ruolo "Allenato". Il ruolo
+       è scritto dall'atleta nel SUO documento linkCodes (leggibile ai coach):
+       nessuna lettura di users/{uid} altrui (sarebbe permission-denied). */
+    if(rec.role&&rec.role!=='allenato')toast('⚠️ Richiesta inviata, ma '+(rec.name||'l\'atleta')+' ha il ruolo "'+roleName(rec.role)+'": per confermare il collegamento deve avere il ruolo "Allenato" (si sceglie alla registrazione, una volta sola).');
+    else toast('🔔 Richiesta Push inviata a '+(rec.name||'atleta')+': sarà attiva SOLO dopo la sua conferma esplicita.');
     track('link','richiesta inviata a '+(rec.name||clean));
   }catch(e){console.warn(e);toast('⚠️ Invio richiesta non riuscito: '+String(e.message||e).slice(0,60));}
 }
@@ -5140,10 +5155,13 @@ document.addEventListener('click',ev=>{
   else if(g('#link-copy-code')){try{navigator.clipboard.writeText(st.linkCode).then(()=>toast('📋 Codice copiato: invialo al tuo allenatore!'));}catch(e){toast('Codice: '+st.linkCode);}}
   else if(x=g('[data-link-confirm]')){
     const id=x.dataset.linkConfirm;
-    const cons={};document.querySelectorAll('.link-req [data-cons]').forEach(c=>{cons[c.dataset.cons]=c.checked;});
+    /* v20 fix: i consensi si leggono SOLO dal blocco della richiesta cliccata
+       (prima, con più richieste pending, i checkbox si mescolavano tra loro) */
+    const reqBox=x.closest('.link-req');
+    const cons={};(reqBox||document).querySelectorAll('[data-cons]').forEach(c=>{cons[c.dataset.cons]=c.checked;});
     if(!window.FormaCloud||!window.FormaCloud.available())return toast('Serve il cloud attivo');
     window.FormaCloud.saveLink(id,{status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false})
-      .then(()=>{toast('🤝 Collegamento attivato con le autorizzazioni scelte');track('link','collegamento confermato');})
+      .then(()=>{toast('🤝 Collegamento attivato con le autorizzazioni scelte');track('link','collegamento confermato');renderLinkBox();})
       .catch(e=>toast('⚠️ '+String(e.message||e).slice(0,50)));
   }
   else if(x=g('[data-link-reject]')){
@@ -5411,13 +5429,14 @@ window.FormaCloud = {
   },
 
   /* Codice identificativo dell'atleta (directory linkCodes/{codice}) */
-  async ensureLinkCode(code, uid, name) {
+  async ensureLinkCode(code, uid, name, role) {
     if (!(await formaCloudInit())) return;
     const { doc, getDoc, setDoc } = formaCloudSDK.fs;
     const ref = doc(formaCloudSDK.db, 'linkCodes', String(code || '').toUpperCase());
     try {
       const snap = await getDoc(ref);
-      if (!snap.exists()) await setDoc(ref, { uid, name: name || '', at: new Date().toISOString() });
+      if (!snap.exists()) await setDoc(ref, { uid, name: name || '', role: role || '', at: new Date().toISOString() });
+      else if (role && snap.data().role !== role) await setDoc(ref, { role }, { merge: true });
     } catch (err) { console.warn('[FORMA] ensureLinkCode:', err); }
   },
   async getLinkCode(code) {
@@ -5719,9 +5738,9 @@ window.addEventListener('focus', () => { window.syncActiveUserFromCloud(); });
       await finishCloudLogin(res);
       toast('🔓 Accesso Google completato! Dati sincronizzati dal cloud.');
       /* v20 fix: anche dal ritorno del redirect Google si completa il percorso
-         account → ruolo → verifica → piano (come per il login popup). */
+         account → ruolo (una volta sola) → verifica → piano (come popup). */
       if(!st.onboarded){
-        if(authMode==='register'&&authRoleSel){st.role=authRoleSel;save();}
+        if(!st.roleConfirmed&&authMode==='register'&&authRoleSel){st.role=authRoleSel;st.roleConfirmed=true;save();}
         openOnboarding(true);
       }
     }
