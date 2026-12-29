@@ -4314,32 +4314,50 @@ function openSubDialog(){
   $('#sub-delete')?.addEventListener('click',()=>{d.close();deleteAccount();});
 }
 
-/* ---- Punto 2: Eliminazione account self-service (GDPR) ---- */
+/* ---- Punto 2: Eliminazione account self-service (GDPR) — v19 ----
+   1) Cancella TUTTI i dati su Firebase (users, chat+msgs, links, subRequests,
+      notifications, linkCodes, storeWaitlist, verifications, certificati).
+   2) Cancella le credenziali (Firebase Auth).
+   3) LOGOUT AUTOMATICO: signOut esplicito + storage svuotato + ricarica pagina:
+      l'app riparte pulita in modalità ospite, senza residui dell'account. */
 async function deleteAccount(){
   if(!currentUser||!currentUid)return toast(`Devi essere collegato per eliminare l'account`);
-  if(!confirm(`Eliminare DEFINITIVAMENTE l'account "${currentUser}" e tutti i dati (schede, pesate, storico, chat)?`))return;
+  if(!confirm(`Eliminare DEFINITIVAMENTE l'account "${currentUser}" e tutti i dati (schede, pesate, storico, chat)?\nAl termine verrai disconnesso automaticamente.`))return;
   if(!confirm('Conferma finale: operazione IRREVERSIBILE. Procedere?'))return;
+  /* Logout "fisico": svuota lo storage e ricarica la pagina. Al riavvio
+     l'app mostra il messaggio di conferma e riparte come ospite. */
+  const wipeAndLogout=(msg)=>{
+    try{sessionStorage.clear();}catch(e){}
+    try{localStorage.removeItem('forma_custom_wal');}catch(e){}
+    try{localStorage.removeItem('forma_inst');}catch(e){}
+    try{sessionStorage.setItem('forma_deleted',msg);}catch(e){}
+    location.reload();
+  };
   try{
     if(window.FormaCloud&&window.FormaCloud.available()){
       try{await window.FormaCloud.flushSave();}catch(e){}
-      for(const l of (st.clients||[])){try{await window.FormaCloud.deleteLink(l.id);}catch(e){}}
-      try{await window.FormaCloud.deleteVerification(currentUid);}catch(e){}
-      await window.FormaCloud.deleteUserData(currentUid);
+      /* Stacca i listener PRIMA di cancellare: evita che le notifiche
+         in arrivo riscritturino dati mentre li stiamo eliminando. */
+      if(typeof stopLinkWatch==='function')stopLinkWatch();
+      if(typeof stopProWatch==='function')stopProWatch();
+      if(typeof ptChatUnsub==='function')ptChatUnsub();
+      await window.FormaCloud.deleteAllMyData(currentUid);
+      /* NB: l'eliminazione delle credenziali va DOPO la pulizia dati:
+         cancellando l'account il token perde i permessi su Firestore. */
       await window.FormaCloud.authDeleteAccount();
     }else{
       toast('⚠️ Cloud non attivo: eliminati solo i dati locali.');
     }
-    flushSession();
+    /* LOGOUT AUTOMATICO (anche se il cloud era spento): */
+    try{if(window.FormaCloud&&window.FormaCloud.authLogout)await window.FormaCloud.authLogout();}catch(e){}
+    /* NB: niente flushSession() qui — scriverebbe telemetria su link appena
+       cancellati ricreandoli. I dati dell'account vanno comunque eliminati. */
     st=defaultState();
-    currentUid=null; currentUser=null; cloudData=null; cloudEmail=''; cloudCreated='';
-    try{sessionStorage.clear();}catch(e){}
-    loadUserState();
-    applyProfileInputs(); cfg(); lib(); plan(); renderChatHistory(); renderWeights(); initDietUI(); updateAuthUI(); updateAiModeUI();
-    renderRolePanels();
-    toast('🗑 Account e dati eliminati definitivamente.');
+    currentUid=null; currentUser=null; cloudData=null; cloudEmail=''; cloudCreated=''; coachView=null;
+    wipeAndLogout('🗑 Account e dati eliminati definitivamente. Sei stato disconnesso.');
   }catch(e){
     const code=String((e&&e.code)||'');
-    if(/requires-recent-login/i.test(code))toast('🔒 Per sicurezza effettua di nuovo l\'accesso e riprova subito l\'eliminazione.'.replace(/\\'/g,String.fromCharCode(39)));
+    if(/requires-recent-login/i.test(code))toast('🔒 Per sicurezza effettua di nuovo l\'accesso e riprova subito l\'eliminazione.');
     else toast('⚠️ Eliminazione non riuscita ('+String((e&&e.message)||code).slice(0,60)+'). Scrivi a '+AZIENDA_EMAIL+' per assistenza.');
   }
 }
@@ -4526,7 +4544,8 @@ function makeCertCode(){
 function ensureCertCode(){
   if(!st.corso.certCode){st.corso.certCode=makeCertCode();save();}
   if(window.FormaCloud&&window.FormaCloud.available()){
-    window.FormaCloud.saveCertificate(st.corso.certCode,{name:currentUser||'Atleta',date:todayStr(),role:st.role||'individuale'}).catch(e=>console.warn('[FORMA] certificate:',e));
+    /* v19: uid incluso -> il certificato è cancellabile con l'account (GDPR) */
+    window.FormaCloud.saveCertificate(st.corso.certCode,{name:currentUser||'Atleta',date:todayStr(),role:st.role||'individuale',uid:currentUid||''}).catch(e=>console.warn('[FORMA] certificate:',e));
   }
 }
 async function checkCertificate(code){
@@ -5543,6 +5562,72 @@ window.FormaCloud = {
     try { await updateDoc(doc(formaCloudSDK.db, 'notifications', String(id || '')), { read: true, readAt: new Date().toISOString() }); } catch (e) { console.warn('[FORMA] markNotificationRead:', e); }
   },
 
+  /* v19: pulizia COMPLETA dei dati cloud dell'utente (GDPR).
+     Cancella TUTTO ciò che riguarda l'uid su Firestore:
+     - links (coach/atleta, via query: incluye collegamenti non presenti in locale)
+     - chat/{convId} + tutta la sottocollezione msgs
+     - subRequests (richieste abbonamento), notifications, linkCodes
+     - storeWaitlist, verifications, users, certificates creati dall'utente
+     NB: proCodes NON viene cancellato (audit log permanente con email mascherata,
+     protegge dal riutilizzo abusivo dei codici — vedi firestore.rules).
+     Ritorna un conteggio per il messaggio finale. */
+  async deleteAllMyData(uid) {
+    if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
+    const { collection, query, where, getDocs, doc, deleteDoc } = formaCloudSDK.fs;
+    const db = formaCloudSDK.db;
+    const out = { links: 0, chat: 0, msgs: 0, subRequests: 0, notifications: 0, linkCodes: 0, certificates: 0, users: 0, verifications: 0, storeWaitlist: 0 };
+    /* Cancella una conversazione chat: prima tutti i messaggi, poi il documento */
+    const wipeChat = async (convId) => {
+      try {
+        const msgsSnap = await getDocs(query(collection(db, 'chat', convId, 'msgs')));
+        for (const m of msgsSnap.docs) { try { await deleteDoc(doc(db, 'chat', convId, 'msgs', m.id)); out.msgs++; } catch (e) {} }
+      } catch (e) {}
+      try { await deleteDoc(doc(db, 'chat', convId)); out.chat++; } catch (e) {}
+    };
+    /* 1. Collegamenti dove sono coach o atleta (query sul cloud, lista completa) */
+    const linkIds = {};
+    try {
+      const q1 = await getDocs(query(collection(db, 'links'), where('coach', '==', uid)));
+      q1.forEach(d => { linkIds[d.id] = 1; });
+    } catch (e) {}
+    try {
+      const q2 = await getDocs(query(collection(db, 'links'), where('athlete', '==', uid)));
+      q2.forEach(d => { linkIds[d.id] = 1; });
+    } catch (e) {}
+    for (const id of Object.keys(linkIds)) { await wipeChat(id); try { await deleteDoc(doc(db, 'links', id)); out.links++; } catch (e) {} }
+    /* 2. Chat rimaste senza link (sicurezza extra: array-contains uid) */
+    try {
+      const q3 = await getDocs(query(collection(db, 'chat'), where('users', 'array-contains', uid)));
+      for (const c of q3.docs) await wipeChat(c.id);
+    } catch (e) {}
+    /* 3. Richieste abbonamento proprie */
+    try {
+      const qs = await getDocs(query(collection(db, 'subRequests'), where('uid', '==', uid)));
+      for (const r of qs.docs) { try { await deleteDoc(doc(db, 'subRequests', r.id)); out.subRequests++; } catch (e) {} }
+    } catch (e) {}
+    /* 4. Notifiche proprie */
+    try {
+      const qn = await getDocs(query(collection(db, 'notifications'), where('uid', '==', uid)));
+      for (const n of qn.docs) { try { await deleteDoc(doc(db, 'notifications', n.id)); out.notifications++; } catch (e) {} }
+    } catch (e) {}
+    /* 5. Codici identificativi propri (directory linkCodes) */
+    try {
+      const ql = await getDocs(query(collection(db, 'linkCodes'), where('uid', '==', uid)));
+      for (const l of ql.docs) { try { await deleteDoc(doc(db, 'linkCodes', l.id)); out.linkCodes++; } catch (e) {} }
+    } catch (e) {}
+    /* 6. Certificati creati dall'utente (quelli con uid — i vecchi restano) */
+    try {
+      const qc = await getDocs(query(collection(db, 'certificates'), where('uid', '==', uid)));
+      for (const c of qc.docs) { try { await deleteDoc(doc(db, 'certificates', c.id)); out.certificates++; } catch (e) {} }
+    } catch (e) {}
+    /* 7. Documenti singoli: storeWaitlist, verifications, users */
+    try { await deleteDoc(doc(db, 'storeWaitlist', uid)); out.storeWaitlist++; } catch (e) {}
+    try { await deleteDoc(doc(db, 'verifications', uid)); out.verifications++; } catch (e) {}
+    try { await deleteDoc(doc(db, 'users', uid)); out.users++; } catch (e) {}
+    try { console.info('[FORMA] GDPR wipe:', out); } catch (e) {}
+    return out;
+  },
+
   /* v17d: eliminazione account (GDPR) */
   async deleteUserData(uid) {
     if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
@@ -5631,3 +5716,14 @@ window.addEventListener('focus', () => { window.syncActiveUserFromCloud(); });
     });
   } catch (e) { console.warn('[FORMA] boot cloud:', e); }
 })();
+
+/* v19: messaggio di conferma dopo l'eliminazione dell'account. La pagina è
+   stata ricaricata per il logout automatico: se troviamo il flag in
+   sessionStorage lo mostriamo e lo consumiamo (l'app riparte come ospite). */
+try {
+  const _delMsg = sessionStorage.getItem('forma_deleted');
+  if (_delMsg) {
+    sessionStorage.removeItem('forma_deleted');
+    setTimeout(() => toast(_delMsg), 700);
+  }
+} catch (e) {}
