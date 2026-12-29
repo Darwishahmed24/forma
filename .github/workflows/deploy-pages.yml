@@ -52,13 +52,40 @@ jobs:
           printf 'window.FORMA_FIREBASE_CONFIG = %s;\n' "$CFG" > firebase-config.js
           echo "firebase-config.js generato dal Secret FIREBASE_CONFIG."
 
+      - name: Genera email-config.js dal Secret (invio automatico email di verifica)
+        env:
+          EMAILJS_CONFIG: ${{ secrets.EMAILJS_CONFIG }}
+        run: |
+          if [ -z "$EMAILJS_CONFIG" ]; then
+            echo "::warning::Secret EMAILJS_CONFIG non impostato: l'invio automatico del codice di verifica resta disattivato (l'app usa la richiesta manuale al gestore)."
+            printf 'window.FORMA_EMAILJS = { serviceId: "", templateId: "", publicKey: "" };\n' > email-config.js
+          else
+            ECFG=$(printf '%s' "$EMAILJS_CONFIG" | tr -d '\n' | sed -e 's/^[^{]*//' -e 's/[^}]*$//')
+            if ! printf '%s' "$ECFG" | python3 -c '
+                    import json, sys
+                    d = json.load(sys.stdin)
+                    for k in ("serviceId", "templateId", "publicKey"):
+                        if not d.get(k):
+                            raise SystemExit(1)
+                ' 2>/dev/null; then
+              echo "::error::Il Secret EMAILJS_CONFIG deve essere un oggetto JSON con serviceId, templateId e publicKey (es. {\"serviceId\":\"service_xxx\",\"templateId\":\"template_xxx\",\"publicKey\":\"xxx\"})."
+              exit 1
+            fi
+            printf 'window.FORMA_EMAILJS = %s;\n' "$ECFG" > email-config.js
+            echo "email-config.js generato dal Secret EMAILJS_CONFIG."
+          fi
+
       - name: Controllo anti-regressione (nessuna chiave hardcoded nel sorgente)
         run: |
-          if grep -rn "AIzaSy" --include="*.html" --include="*.js" --exclude="firebase-config.js" .; then
+          if grep -rn "AIzaSy" --include="*.html" --include="*.js" --exclude="firebase-config.js" --exclude="email-config.js" .; then
             echo "::error::Trovata una chiave API hardcoded nel sorgente. Rimuoverla e usare il Secret FIREBASE_CONFIG."
             exit 1
           fi
-          echo "OK: nessuna chiave API nel codice committato."
+          if grep -rEn "(serviceId|templateId|publicKey): *['\" ][A-Za-z0-9_-]{5,}" --include="*.html" --include="*.js" --exclude="email-config.js" . ; then
+            echo "::error::Trovate credenziali EmailJS hardcoded nel sorgente. Rimuovile e usa il Secret EMAILJS_CONFIG."
+            exit 1
+          fi
+          echo "OK: nessuna chiave API o credenziale EmailJS nel codice committato."
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
