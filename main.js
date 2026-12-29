@@ -668,6 +668,17 @@ function playBeep(){ // compatibilità: recupero terminato (usato dal timer)
   if(navigator.vibrate)navigator.vibrate([200,100,200]);
 }
 
+/* ---- Modalità esame: blocca apertura/chiusura dei moduli del corso ---- */
+document.addEventListener('click',ev=>{
+  if(!window._examActive)return;
+  const sum=ev.target.closest('.corso-mod > summary');
+  if(sum){
+    ev.preventDefault();
+    ev.stopPropagation();
+    toast('🔒 Test in corso: la teoria è chiusa fino alla registrazione dell\'esito (o "Chiudi il test").');
+  }
+},true);
+
 /* ---- Nav: chiudi i dropdown del menu quando si clicca altrove o su una voce ---- */
 document.addEventListener('click',ev=>{
   if(ev.target.closest('.navm a')||ev.target.closest('.navm .btn')||ev.target.closest('.navm .chip')){
@@ -1312,7 +1323,15 @@ function renderCourse(){
       </div>
       <div class="cert-mini">${done>=tot?'🏆':'📚'}</div>
     </div>
-    ${EXTRA.video?`<p class="fonte" style="margin-top:0">🎬 <b>Fonti video del corso:</b> <a href="${EXTRA.video}" target="_blank" rel="noopener" style="color:var(--pri)">playlist ufficiale indicata dall'autore (YouTube)</a> — contenuti rielaborati da corsi ufficiali gratuiti verificati (linee guida ACSM/NSCA/ISSN, WHO) in conformità alle licenze.</p>`:''}
+    <div class="plan-info" style="margin-bottom:14px">
+      <h4>📋 Regole dei test di sbarramento</h4>
+      <div class="pi-grid">
+        <div class="pi-card">🎲 Domande <b>segrete e variabili</b> a ogni sessione: 2 varianti inedite da una banca riservata + ordine di domande e risposte mescolato</div>
+        <div class="pi-card">✅ Servono <b>≥70%</b> per superare: il superamento sblocca il modulo successivo (moduli in sequenza)</div>
+        <div class="pi-card">⛔ <b>Massimo 2 tentativi</b> per ciclo: al 2° fallimento si rilegge il modulo dall'inizio e il test riapre solo dopo un cooldown di <b>2 ore</b></div>
+        <div class="pi-card">🔒 <b>Durante il test la teoria si chiude</b>: nessun consulto del materiale (selezione del testo disabilitata) finché l'esito non è registrato</div>
+      </div>
+    </div>
     ${C.moduli.map((m,i)=>{
       const s=(st.corso||{})[m.id]||{};
       const unlocked=moduleUnlocked(i);
@@ -1325,11 +1344,13 @@ function renderCourse(){
         </summary>
         ${unlocked?`
         <div class="corpo">
+          <div class="teoria" data-teoria="${m.id}">
           <p class="mod-goal">🎯 ${esc(m.goal)}</p>
           ${m.corpo}
           ${EXTRA.moduli&&EXTRA.moduli[m.id]?EXTRA.moduli[m.id]:''}
           <div class="punti"><h5>💡 Da ricordare</h5><ul>${m.punti.map(p=>`<li>${p}</li>`).join('')}</ul></div>
           <p class="fonte">📚 <b>Fonti:</b> ${m.fonte}</p>
+          </div>
           <div class="quiz" data-quiz="${m.id}">
             <h5>📝 Test di sbarramento</h5>
             <p class="mu" style="font-size:12.5px">Le domande sono <b>segrete e variabili</b>: a ogni sessione d'esame il sistema estrae 2 varianti inedite da una banca riservata e mescola ordine e risposte. Servono ≥70% per superare. <b>Max 2 tentativi per ciclo</b>: al 2° fallimento il modulo va riletto dall'inizio e il test riapre dopo un cooldown di 2 ore. Il mancato superamento <b>blocca i moduli successivi</b>.</p>
@@ -2368,8 +2389,24 @@ document.addEventListener('click',ev=>{
     window._exams[id]=qs;
     const area=$('#qarea-'+id); if(!area)return;
     area.innerHTML=qs.map((q,qi)=>`<div class="q"><p><b>${qi+1}.</b> ${esc(q.q)}</p>${q.opts.map((o,oi)=>`<label class="q-opt"><input type="radio" name="qz-${id}-${qi}" value="${oi}"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')+
-      `<div class="q-res mu"></div><button class="btn" data-exam-check="${id}">Verifica e registra l'esito</button>`;
+      `<div class="q-res mu"></div><button class="btn" data-exam-check="${id}">Verifica e registra l'esito</button> <button class="chip" data-exam-abort="${id}" title="Chiude il test senza registrare nulla">🚪 Chiudi il test (non salva)</button>`;
+    /* v17: MODALITÀ ESAME — teoria nascosta, tutti gli altri moduli chiusi,
+       apertura moduli bloccata, selezione testo disabilitata */
+    window._examActive=id;
+    document.querySelectorAll('.corso-mod').forEach(d=>{if(d.dataset.mod!==id)d.open=false;});
+    document.querySelectorAll('[data-teoria]').forEach(t=>t.style.display='none');
+    document.body.classList.add('exam-mode');
+    area.scrollIntoView({behavior:'smooth',block:'center'});
     track('testCorso','sessione di test avviata: '+m.t);
+  }
+  else if(x=g('[data-exam-abort]')){
+    const id=x.dataset.examAbort;
+    window._examActive=null;
+    document.body.classList.remove('exam-mode');
+    document.querySelectorAll('[data-teoria]').forEach(t=>t.style.display='');
+    delete window._exams[id];
+    renderCourse();
+    toast('🚪 Test chiuso senza esito: la teoria è tornata disponibile.');
   }
   else if(x=g('[data-exam-check]')){
     const id=x.dataset.examCheck;
@@ -2385,6 +2422,9 @@ document.addEventListener('click',ev=>{
     const need=Math.ceil(qs.length*0.7);
     st.corso=st.corso||{};
     const s=st.corso[id]=st.corso[id]||{attempts:0};
+    window._examActive=null;
+    document.body.classList.remove('exam-mode');
+    document.querySelectorAll('[data-teoria]').forEach(t=>t.style.display='');
     if(ok>=need){
       s.done=true;s.score=ok;s.date=todayStr();s.attempts=0;s.lockUntil=0;
       res.innerHTML='✅ <b>'+ok+'/'+qs.length+'</b> — test di sbarramento superato! Modulo successivo sbloccato.';
@@ -2437,7 +2477,12 @@ document.addEventListener('click',ev=>{
   }
   else if(x=g('[data-add]')){ev.stopPropagation();addEx(+x.dataset.add,st.day)}
   else if(x=g('[data-addd]')){addEx(+x.dataset.addd,$('#ds').value);$('#dlg').close()}
-  else if(x=g('[data-close]')||ev.target.id=='dlg'){$('#dlg').close()}
+  else if(x=g('[data-close]')||ev.target.id=='dlg'){
+    /* v17 fix: chiude il DIALOG in cui si trova il pulsante (sub-dlg, notif-dlg, dlg) */
+    const host=x?x.closest('dialog'):null;
+    if(host&&host.open)host.close();
+    else{const openD=document.querySelector('dialog[open]');(openD||$('#dlg')).close();}
+  }
   else if(x=g('[data-day]')){if(coachView)coachView.day=+x.dataset.day;else st.day=+x.dataset.day;plan()}
   else if(g('[data-newday]')){const P=PLAN();P.push({n:'Giorno '+(P.length+1),x:[]});if(coachView)coachView.day=P.length-1;else st.day=P.length-1;save();plan()}
   else if(g('[data-dupday]')){

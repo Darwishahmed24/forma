@@ -367,13 +367,11 @@ window.FORMA_CORSO_POOL={
 };
 
 /* ============================================================
-   APPROFONDIMENTI (v16) — espansione contenuti rielaborata da corsi
+   APPROFONDIMENTI (v17) — espansione contenuti rielaborata da corsi
    ufficiali e gratuiti verificati (linee guida pubbliche ACSM, NSCA,
-   ISSN, WHO; contenuti riscritti, non copiati). Fonte video indicata
-   dall'autore: playlist ufficiale del corso (YouTube).
+   ISSN, WHO; contenuti riscritti, non copiati).
    ============================================================ */
 window.FORMA_CORSO_EXTRA={
-  video:'https://youtube.com/playlist?list=PLJvHUHPqGtZg&si=NBTenEYx5aI1_xnV',
   moduli:{
     m01:`<h4>Approfondimento: dare numeri al ciclo METRA</h4><p>Le linee guida pubbliche più autorevoli (ACSM Guidelines, NSCA Essentials, position stand ISSN) concordano su un impianto comune: <b>obiettivo → variabili di programma → misurazione</b>. Tradotto in pratica settimanale: definisci quante sessioni (frequenza), quanti gruppi per sessione (struttura), quante serie per gruppo (volume), quale intensità (carico/RIR) e quale recupero. Ogni variabile ha una finestra verificabile: frequenza 2-4 sessioni per la maggior parte degli obiettivi generali, volume 10-20 serie per gruppo prioritario, intensità 65-90% 1RM secondo l'obiettivo, recupero 48-72 h per lo stesso distretto. Il valore aggiunto del sistema non è "sapere i numeri" ma <b>registrarli</b>: una variabile non annotata non può essere corretta.</p>
       <h4>Approfondimento: obiettivo SMART e vincoli reali</h4><p>Prima di generare una scheda, l'obiettivo va reso verificabile (modello SMART: specifico, misurabile, raggiungibile, rilevante, temporizzato): "voglio chiudere 5 trazioni entro 8 settimane" è programabile; "voglio mettermi in forma" non lo è. Attenzione anche ai vincoli: disponibilità settimanale reale, attrezzatura, articolazioni da proteggere, abitudini di sonno. Una scheda che ignora i vincoli viene abbandonata: la costanza (vedi le tre regole del metodo) batte sempre la perfezione teorica.</p>`,
