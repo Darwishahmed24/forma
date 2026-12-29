@@ -75,6 +75,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Certificati verificabili: lettura pubblica (solo nome/data/codice),
+    // scrittura solo da utente autenticato al momento del completamento.
+    match /certificates/{code} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+
+    // Lista d'attesa Store: l'utente crea/aggiorna SOLO la propria voce;
+    // lettura riservata alla Console (l'admin la consulta per il lancio).
+    match /storeWaitlist/{uid} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null && request.auth.uid == resource.data.uid;
+      allow read, delete: if false;
+    }
+
     // Verifica email a due passaggi: il codice in chiaro è leggibile SOLO dalla
     // Console Firebase (che bypassa le regole) per essere inviato dall'email
     // aziendale. Il client può solo creare/cancellare il proprio documento.

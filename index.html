@@ -46,12 +46,15 @@
           <div>
             <a href="#metodo" class="nav-pro">⭐ Corso METRA</a>
             <a href="#store">🛒 Store Online</a>
+            <a href="#" id="nav-sub-link">💳 Il mio abbonamento</a>
             <a href="#privacy">📜 Normativa privacy & dati</a>
+            <a href="#termini">📄 Termini di servizio</a>
           </div>
         </div>
       </details>
       <a href="#store" class="nav-store">🛒 Store</a>
       <div class="nav-profile">
+        <button class="icon-btn" id="notif-btn" style="display:none;position:relative" title="Notifiche">🔔<span id="notif-badge" class="notif-badge"></span></button>
         <details class="navg prof" id="nav-prof">
           <summary id="nav-prof-summary">👤 Profilo</summary>
           <div class="navm" id="nav-profile-menu">
@@ -60,6 +63,7 @@
               <a href="#" id="np-register">✨ Registrati (scegli il ruolo)</a>
               <a href="#" id="np-pro">⭐ Attiva PRO con un codice</a>
               <a href="#privacy">📜 Normativa privacy & dati</a>
+              <a href="#termini">📄 Termini di servizio</a>
             </div>
             <div id="np-user" style="display:none">
               <div class="np-name" id="np-name">—</div>
@@ -68,9 +72,13 @@
               <a href="#" id="np-export">💾 Esporta profilo (.json)</a>
               <a href="#" id="np-import">📂 Importa profilo</a>
               <a href="#" id="np-onboard">🎓 Ruolo & Abbonamento</a>
+              <a href="#" id="np-sub">💳 Il mio abbonamento</a>
               <a href="#privacy">📜 Normativa privacy & dati</a>
+              <a href="#termini">📄 Termini di servizio</a>
               <hr>
               <a href="#" id="np-theme">🌓 Tema chiaro/scuro</a>
+              <a href="#" id="np-delete" class="np-logout" style="border-style:dashed">🗑 Elimina account e dati</a>
+              <hr>
               <a href="#" id="logout-btn" class="np-logout">🚪 Esci dall'account</a>
             </div>
           </div>
@@ -152,6 +160,8 @@
       <div class="fl-row"><span class="fl-lbl">Attrezzo</span><div class="chips" id="fe"></div></div>
       <div class="fl-row"><span class="fl-lbl">Livello</span><div class="chips" id="fv"></div></div>
       <div class="fl-row"><span class="fl-lbl">🩹 Malanni</span><div class="chips" id="fml"></div></div>
+      <div class="fl-row"><span class="fl-lbl">Ordina</span><div class="chips" id="fsort"></div></div>
+      <div class="fl-row" id="recent-row" style="display:none"></div>
     </div>
     <div style="margin-bottom:12px;font-size:14px;color:var(--mu)">Visualizzati: <b id="vis-cnt" style="color:var(--ink)">100</b> esercizi</div>
     <div class="grid" id="grid"></div>
@@ -546,6 +556,7 @@
           <button type="button" class="btn o" id="gen-gemini-diet-btn" style="color:var(--pri)">✨ Genera Varietà con AI Gemini</button>
           <button type="button" class="chip" id="alt-diet-btn">🔄 Chiedi Dieta Completamente Alternativa</button>
           <button type="button" class="chip" id="shuffle-diet-btn">🎲 Cambia combinazione piatti</button>
+          <button type="button" class="chip" id="grocery-btn">🛒 Lista della spesa</button>
         </div>
         <div id="diet-ai-status" class="mu" style="font-size:13px"></div>
 
@@ -628,8 +639,12 @@
       </article>
     </div>
     <div class="store-notify">
-      <p style="margin:0 0 10px;font-weight:600">Vuoi essere avvisato all'apertura?</p>
-      <a class="btn o" id="store-notify-btn" href="#" style="color:var(--pri)">✉️ Avvisami quando lo Store apre</a>
+      <p style="margin:0 0 10px;font-weight:600">Vuoi essere avvisato all'apertura? Lascia la tua email:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="email" id="store-wait-email" placeholder="la-tua-email@gmail.com" style="min-width:220px;flex:1">
+        <button class="btn" id="store-wait-btn" style="padding:8px 18px">📩 Registra la mia email</button>
+      </div>
+      <p class="mu" id="store-wait-msg" style="font-size:12px;margin:8px 0 0"></p>
     </div>
   </div>
 </section>
@@ -639,6 +654,7 @@
   <div class="w">
     <h2>11. I tuoi Progressi: tonnellaggio, streak e primati</h2>
     <p class="mu">Il cuore del sistema misurabile: ogni sessione, ogni peso e ogni record diventano dati che puoi osservare, confrontare e battere. Allenati con criterio, non a caso.</p>
+    <div id="pro-expired"></div>
     <div id="coach-wrap"></div>
     <div id="dash-wrap"></div>
   </div>
@@ -658,6 +674,40 @@
       </div>
     </div>
     <div id="corso-body" style="display:none"></div>
+    <div class="cf" id="cert-verify" style="margin-top:16px;padding:16px;gap:10px">
+      <h4 style="margin:0">🔍 Verifica un certificato Sistema METRA</h4>
+      <p class="mu" style="margin:0;font-size:12.5px">Chi ha ricevuto un certificato può verificarne l'autenticità: ogni certificato pubblicato porta un codice univoco.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="cert-check-code" placeholder="METRA-CERT-XXXXXXXX" style="text-transform:uppercase;letter-spacing:.06em;min-width:220px">
+        <button class="btn" id="cert-check-btn" style="padding:8px 16px">Verifica</button>
+      </div>
+      <div id="cert-check-out" class="mu" style="font-size:13.5px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- SEZIONE 14: TERMINI DI SERVIZIO -->
+<section id="termini">
+  <div class="w">
+    <h2>14. Termini di Servizio</h2>
+    <p class="mu">Condizioni d'uso di FORMA 400 / Sistema METRA — versione del 29/12/2026. Creando un account accetti queste condizioni.</p>
+    <div class="cf" style="gap:18px">
+      <div class="punti">
+        <ul>
+          <li><b>1. Servizio</b> — FORMA METRA è uno strumento educativo e di organizzazione dell'allenamento: generatore di schede basato su principi generali, libreria di esercizi, calcolatori, corso, area personale e strumenti coach/atleta.</li>
+          <li><b>2. Nessuna consulenza medica</b> — I contenuti non costituiscono diagnosi, terapia o parere medico. Prima di iniziare qualunque programma consulta un medico o un professionista qualificato. In caso di dolore acuto o persistente sospendi e rivolgiti a un fisioterapista/medico.</li>
+          <li><b>3. Responsabilità dell'utente</b> — L'esecuzione degli esercizi avviene sotto la tua esclusiva responsabilità: carichi, tecnica e progressione vanno adattati alle tue condizioni. Il titolare non risponde di infortuni derivanti da un uso improprio dello strumento.</li>
+          <li><b>4. Account</b> — Serve un indirizzo email valido (verificato con codice); sei responsabile della riservatezza delle tue credenziali. I dati vivono nel tuo documento personale secondo l'<a href="#privacy" style="color:var(--pri)">Informativa Privacy</a>.</li>
+          <li><b>5. Abbonamento e codici PRO</b> — La zona base è disponibile dopo la richiesta del piano; le funzioni PRO si sbloccano con il codice concesso dall'amministratore dopo l'attivazione dell'abbonamento (Prova / Mensile / Annuale). I codici PRO sono personali e monouso: il primo riscatto li vincola in modo permanente all'account.</li>
+          <li><b>6. Rinnovi</b> — I piani durano il periodo scelto (2 mesi promo / 1 mese / 12 mesi). Al termine l'account torna a zona base finché non viene concesso o attivato un nuovo codice; i tuoi dati restano nel tuo account.</li>
+          <li><b>7. Uso consentito</b> — Vietato: rivendere o redistribuire i contenuti del corso, condividere i propri codici, automatizzare l'accesso, inserire dati di terze persone senza autorizzazione.</li>
+          <li><b>8. Coach e atleti</b> — Il coach vede SOLO le informazioni che l'atleta autorizza esplicitamente alla connessione (consensi granulari); la revoca cessa immediatamente i permessi.</li>
+          <li><b>9. Sospensione</b> — L'accesso può essere sospeso in caso di abuso (condivisione di codici, tentativi di elusione dei test) previo avviso via email.</li>
+          <li><b>10. Contatti</b> — Titolare: Ahmed Darwish — <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri)">darwishsj26@gmail.com</a>. Per terminazioni, rimborsi o contestazioni: scrivi all'indirizzo aziendale.</li>
+        </ul>
+      </div>
+      <p class="fonte">📄 Ultimo aggiornamento: 29/12/2026 — per qualsiasi chiarimento scrivi a darwishsj26@gmail.com.</p>
+    </div>
   </div>
 </section>
 
@@ -762,6 +812,7 @@
   <div style="display:flex;gap:6px">
     <button id="t-plus">+15s</button>
     <button id="t-stop">Stop</button>
+    <button id="timer-fs" title="Timer a schermo intero">⛶</button>
   </div>
 </div>
 
@@ -815,6 +866,16 @@
 <dialog id="dlg"><div id="dc"></div></dialog>
 
 <!-- DIALOG ONBOARDING: RUOLO → VERIFICA EMAIL → PIANO → ATTESA CODICE -->
+<dialog id="sub-dlg" style="max-width:560px">
+  <div id="sub-dc" style="padding:24px;position:relative"></div>
+</dialog>
+<dialog id="notif-dlg" style="max-width:480px">
+  <div style="padding:22px;position:relative">
+    <button class="x" id="notif-close" aria-label="Chiudi">✕</button>
+    <h2 style="margin-bottom:12px">🔔 Notifiche</h2>
+    <div id="notif-list" style="display:grid;gap:8px;max-height:50vh;overflow-y:auto"></div>
+  </div>
+</dialog>
 <dialog id="ob-dlg" style="max-width:680px">
   <div style="padding:26px;position:relative">
     <button class="x" id="ob-close" aria-label="Chiudi">✕</button>
