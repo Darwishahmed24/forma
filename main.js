@@ -6,7 +6,18 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
-   BUILD: v25 (2026-12-30) — conferma collegamento a prova di errore (niente
+   BUILD: v27 (2026-12-30) — dieta: SOLO 2 tasti di generazione (Genera +
+   Varietà, entrambi con Gemini), pulsante "Alternativa (Gemini)" su ogni
+   pasto/spuntino, campo "Tipologia di cibo" (es. etnico egiziano) passato
+   a Gemini, lista della spesa in fondo al piano; richiesta di collegamento
+   RIMOSSA dopo la conferma (fix richieste eterne + niente riscrittura dei
+   collegamenti attivi); ruolo UNA volta PER ACCOUNT (scrittura immediata su
+   cloud); interfacce per ruolo: coach senza clienti = solo dashboard+corso+
+   legale, coach con clienti = dashboard in cima + profilo cliente (chat AI
+   privata), allenato = tutto solo da collegato con dashboard in cima,
+   individuale invariato. Precedente v26: sezioni legali sempre chiuse con
+   freccia a lato.
+   Precedente v25: conferma collegamento a prova di errore (niente
    diagnostica), campi unificati (peso/età/altezza/sesso), mascotte v2 (pallino
    laterale interattivo, animale da scegliere, fuga/ritorno 2 settimane), giorni
    della settimana logici sulle schede, ricette dieta già pesate in grammi.
@@ -14,7 +25,7 @@
    "[FORMA] build"), il browser sta servendo una versione vecchia:
    ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
-console.log('[FORMA] build v25 (2026-12-30) — conferma collegamento robusta + campi unificati + mascotte v2 (pallino laterale, fuga/ritorno) + giorni settimana logici + ricette con grammi. Regole Firestore: v25.');
+console.log('[FORMA] build v27 (2026-12-30) — dieta: 2 tasti Gemini + alternativa per pasto + tipologia cibo; richiesta collegamento rimossa dopo conferma; ruolo una volta per account; interfacce coach/allenato/individuale. Regole Firestore: v25 (invariate).');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -500,6 +511,14 @@ const Piani={
 let obRole=null, obStep='roles', obPlan='annuale';
 function openOnboarding(force){
   const d=$('#ob-dlg'); if(!d)return;
+  /* v27: il ruolo è UNA volta PER ACCOUNT (non per dispositivo): se il
+     documento cloud dell'account dice che il ruolo è già stato confermato
+     (o l'onboarding è completato), il passo "ruolo" NON si ripresenta mai,
+     su nessun dispositivo/browser. */
+  if(currentUser&&cloudData&&(cloudData.roleConfirmed||cloudData.onboarded)&&!st.roleConfirmed){
+    st.role=['coach','allenato','individuale'].includes(cloudData.role)?cloudData.role:'individuale';
+    st.roleConfirmed=true;save();
+  }
   if(!obRole)obRole=st.role||'individuale';
   /* v20: il RUOLO si sceglie UNA volta sola — alla registrazione (chip nel
      modal account) o, per Google, al primo accesso. Una volta confermato
@@ -535,13 +554,20 @@ function selectObRole(k){
   obRole=k;
   renderObRoles();
 }
-function obNextFromRoles(){
+async function obNextFromRoles(){
   st.role=obRole||'individuale';
   /* v20: la conferma del ruolo è UNA TANTUM: dopo questo passo il ruolo resta
-     fisso (il dialog riprenderà da verifica email / piano, mai da ruolo). */
+     fisso (il dialog riprenderà da verifica email / piano, mai da ruolo).
+     v27: UNA TANTUM PER ACCOUNT — la scelta viene scritta sul cloud SUBITO
+     (senza attendere i 12 secondi di rimandata di save()): su ogni altro
+     dispositivo/accesso il ruolo risulta già scelto e non si ripresenta. */
   st.roleConfirmed=true;
   if(st.consenso)st.consenso.chat=true;
-  save();updateAuthUI();
+  save();
+  if(currentUid&&window.FormaCloud&&window.FormaCloud.available()){
+    try{await window.FormaCloud.saveUser(currentUid,{username:currentUser,email:cloudEmail,created:cloudCreated,data:currentPayload()});}catch(e){}
+  }
+  updateAuthUI();
   if(!currentUser){
     obStep='verify';renderOb();
     $('#ob-verify-noacc').style.display='block';
@@ -3773,6 +3799,11 @@ $('#auth-form').addEventListener('submit', async ev => {
         st.roleConfirmed=true;
         st.onboarded=false;
         save();
+        /* v27: ruolo scritto sul cloud SUBITO (una volta per account): anche
+           se il browser si chiude adesso la scelta non si ripete altrove. */
+        if(currentUid&&window.FormaCloud&&window.FormaCloud.available()){
+          try{await window.FormaCloud.saveUser(currentUid,{username:currentUser,email:cloudEmail,created:cloudCreated,data:currentPayload()});}catch(e){}
+        }
         updateAuthUI();
         openOnboarding(true);
         /* Invio AUTOMATICO del codice alla mail registrata appena creata */
@@ -3933,6 +3964,7 @@ const DIET_STATE = {
   goal: 'bulk',       // cut | recomp | maint | bulk
   type: 'omnivore',   // omnivore | mediterranean | highprot | vegetarian | vegan | keto | alternative
   altNotes: '',       // preferenze dieta completamente alternativa
+  cuisine: '',        // v27: tipologia di cibo/cucina (es. "etnico egiziano") ricercata con Gemini
   mealsCount: 3,      // 2 | 3 | 4 pasti principali
   snacksCount: 1,     // 0 | 1 | 2 | 3 spuntini
   time: 'fast',       // fast | medium | advanced
@@ -4063,8 +4095,9 @@ function computeDietCalories(){
   const h   = +($('#d-h')?.value)   || DIET_STATE.h;
   const act = +($('#d-act')?.value) || DIET_STATE.act;
   const altNotes = $('#d-alt-notes')?.value ?? DIET_STATE.altNotes;
+  const cuisine = $('#d-cuisine')?.value ?? DIET_STATE.cuisine;
 
-  Object.assign(DIET_STATE, { sex, age, w, h, act, altNotes });
+  Object.assign(DIET_STATE, { sex, age, w, h, act, altNotes, cuisine });
 
   const bmr = sex === 'm' ? (10*w + 6.25*h - 5*age + 5) : (10*w + 6.25*h - 5*age - 161);
   const tdee = Math.round(bmr * act);
@@ -4247,7 +4280,7 @@ function renderDietPlan(savedPlan, sourceBadge){
 
   const badgeText = sourceBadge || st.dietPlan?.source || 'Motore Nutrizionale FORMA';
 
-  const cardsHtml = mealsData.map(m => {
+  const cardsHtml = mealsData.map((m, idx) => {
     const mealKcal = Math.round(cal.target * m.pct);
     const mealP = Math.round(cal.prot * m.pct);
     const mealC = Math.round(cal.carb * m.pct);
@@ -4280,6 +4313,9 @@ function renderDietPlan(savedPlan, sourceBadge){
           <span class="tg" style="font-size:11px;margin:0">${timeLabels[dish.time] || timeLabels[DIET_STATE.time]}</span>
           <span class="tg" style="font-size:11px;margin:0">${budgetLabels[dish.budget] || budgetLabels[DIET_STATE.budget]}</span>
         </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="chip" data-meal-alt="${idx}" title="Chiedi a Gemini un'alternativa per questo pasto">🔄 Alternativa (Gemini)</button>
+        </div>
       </div>`;
   }).join('');
 
@@ -4304,19 +4340,23 @@ function renderDietPlan(savedPlan, sourceBadge){
   save();
 }
 
-async function generateDietWithGemini(completelyAlternative){
+/* v27 — DUE SOLI TASTI DI GENERAZIONE, entrambi con Gemini:
+   mode='gen'     → 🍽️ Genera dieta (nuovo piano su misura);
+   mode='varieta' → 🎲 Varietà (nuovo piano che NON ripete i pasti già proposti).
+   Il vecchio tasto "Dieta Completamente Alternativa" è sparito: l'alternativa
+   ora si chiede SINGOLO PASTO con il pulsante "🔄 Alternativa (Gemini)" su
+   ogni pasto/spuntino (regenerateMealWithGemini). Senza API key si cade sul
+   database locale. Il campo "Tipologia di cibo" (es. etnico egiziano) viene
+   passato a Gemini e rispettato in TUTTI i pasti. */
+async function generateDietWithGemini(mode){
   const statusEl = $('#diet-ai-status');
   const userApiKey = currentUser ? sanitizeApiKey(st.geminiKey) : '';
-
-  if(completelyAlternative){
-    DIET_STATE.type = 'alternative';
-    syncDietChipsUI();
-  }
+  const isVar = mode === 'varieta';
 
   if(!currentUser || !userApiKey){
-    if(statusEl) statusEl.innerHTML = 'ℹ️ Nessuna API Key Gemini collegata: ho generato un menu alternativo dal database locale. Per proposte infinite e personalizzate con AI, registra la tua API Key nella <b>Sezione 9 (AI Coach)</b>.';
-    renderDietPlan(null, completelyAlternative ? '✨ Dieta Alternativa (Database Locale)' : 'Motore Nutrizionale FORMA');
-    toast(completelyAlternative ? '✨ Dieta completamente alternativa generata!' : '🍽️ Menu generato!');
+    if(statusEl) statusEl.innerHTML = 'ℹ️ Nessuna API Key Gemini collegata: ho generato il menu dal database locale. Per proposte infinite e personalizzate con AI, registra la tua API Key nella <b>Sezione 9 (AI Coach)</b>.';
+    renderDietPlan(null, isVar ? '🎲 Varietà (Database Locale)' : 'Motore Nutrizionale FORMA');
+    toast(isVar ? '🎲 Nuova varietà generata (locale)!' : '🍽️ Menu generato!');
     return;
   }
 
@@ -4337,16 +4377,17 @@ async function generateDietWithGemini(completelyAlternative){
   const budgetNames = { budget: 'economico', normal: 'normale', luxury: 'luxury/ricercato' };
 
   const btnAi = $('#gen-gemini-diet-btn');
-  const btnAlt = $('#alt-diet-btn');
+  const btnGen = $('#gen-diet-btn');
   if(btnAi) btnAi.disabled = true;
-  if(btnAlt) btnAlt.disabled = true;
-  if(statusEl) statusEl.textContent = '⏳ Sto chiedendo alla tua API Gemini un piano alimentare su misura e super variato...';
+  if(btnGen) btnGen.disabled = true;
+  if(statusEl) statusEl.textContent = '⏳ Sto chiedendo alla tua API Gemini un piano alimentare su misura...';
 
-  const prompt = `Sei un nutrizionista sportivo e chef esperto. Genera un piano alimentare giornaliero in italiano COMPLETAMENTE VARIATO e originale.
+  const prompt = `Sei un nutrizionista sportivo e chef esperto. Genera un piano alimentare giornaliero in italiano ${isVar ? 'COMPLETAMENTE VARIATO e originale, con piatti NUOVI rispetto a quelli già proposti' : 'su misura, completo e bilanciato'}.
 Dati utente:
 - Obiettivo: ${DIET_STATE.goal} | Target calorico: ${cal.target} kcal (Proteine ~${cal.prot}g, Carboidrati ~${cal.carb}g, Grassi ~${cal.fat}g)
 - Stile alimentare: ${typeNames[DIET_STATE.type] || DIET_STATE.type}
-- Richieste / esclusioni / dieta alternativa: ${DIET_STATE.altNotes || (completelyAlternative ? 'Proponi piatti completamente diversi, originali e alternativi ai soliti riso e pollo' : 'Nessuna restrizione extra, massima varietà gastronomica')}
+- Tipologia di cibo / cucina richiesta: ${DIET_STATE.cuisine ? DIET_STATE.cuisine + ' (rispetta questa tipologia gastronomica in TUTTI i pasti)' : 'libera (massima varietà gastronomica)'}
+- Richieste / esclusioni: ${DIET_STATE.altNotes || 'Nessuna restrizione extra'}
 - Numero di pasti principali: ${DIET_STATE.mealsCount} e numero di spuntini: ${DIET_STATE.snacksCount}
 - Tempo di preparazione: ${timeNames[DIET_STATE.time]}
 - Fascia di budget: ${budgetNames[DIET_STATE.budget]}
@@ -4389,17 +4430,89 @@ Rispondi SOLO con un array JSON valido (senza markdown, senza backtick, senza te
       };
     });
 
-    const badge = completelyAlternative ? '✨ AI Gemini • Dieta Alternativa' : '✨ Generato con AI Gemini';
+    const badge = isVar ? '✨ AI Gemini • Varietà' : '✨ Generato con AI Gemini';
     renderDietPlan(aiMeals, badge);
     if(statusEl) statusEl.textContent = '✅ Piano alimentare personalizzato generato tramite la tua API Gemini!';
-    toast('✨ Dieta su misura generata con Gemini!');
+    toast(isVar ? '🎲 Nuova varietà generata con Gemini!' : '✨ Dieta su misura generata con Gemini!');
   }catch(err){
     if(statusEl) statusEl.textContent = `⚠️ Fallback su database locale (${err.message}).`;
-    renderDietPlan(null, completelyAlternative ? '✨ Dieta Alternativa (Locale)' : 'Motore Nutrizionale FORMA');
+    renderDietPlan(null, isVar ? '🎲 Varietà (Locale)' : 'Motore Nutrizionale FORMA');
     toast('⚠️ Gemini non raggiungibile al momento: usato generatore locale.');
   }finally{
     if(btnAi) btnAi.disabled = false;
-    if(btnAlt) btnAlt.disabled = false;
+    if(btnGen) btnGen.disabled = false;
+  }
+}
+
+/* v27 — ALTERNATIVA SINGOLO PASTO: il pulsante "🔄 Alternativa (Gemini)" su
+   ogni pasto/spuntino sostituisce SOLO quel pasto del piano attuale con una
+   proposta nuova (Gemini; se la API key manca o Gemini non risponde, cambio
+   dal database locale). Gli altri pasti restano ESATTAMENTE gli stessi. */
+async function regenerateMealWithGemini(idx){
+  const meals=(st.dietPlan&&Array.isArray(st.dietPlan.meals))?st.dietPlan.meals:[];
+  const m=meals[idx];
+  if(!m||!m.dish)return toast('Genera prima il piano alimentare');
+  const statusEl=$('#diet-ai-status');
+  const cal=computeDietCalories();
+  const mealKcal=Math.round(cal.target*m.pct),mealP=Math.round(cal.prot*m.pct),mealC=Math.round(cal.carb*m.pct),mealF=Math.round(cal.fat*m.pct);
+  const others=meals.filter((_,i)=>i!==idx).map(x=>x.dish&&x.dish.name).filter(Boolean);
+  const userApiKey=currentUser?sanitizeApiKey(st.geminiKey):'';
+  const btns=$$('[data-meal-alt]');btns.forEach(b=>b.disabled=true);
+  if(statusEl)statusEl.textContent='⏳ Chiedo a Gemini un\'alternativa per '+m.label+'...';
+  try{
+    if(!userApiKey)throw new Error('API key assente');
+    const typeNames={omnivore:'Onnivora bilanciata',mediterranean:'Mediterranea',highprot:'Iperproteica sportiva',vegetarian:'Vegetariana',vegan:'Vegana 100% vegetale',keto:'Low-Carb / Chetogenica',alternative:'Creativa / personalizzata'};
+    const timeNames={fast:'veloci (5-10 minuti)',medium:'media durata (15-25 minuti)',advanced:'elaborati/gourmet (35+ minuti)'};
+    const budgetNames={budget:'economico',normal:'normale',luxury:'luxury/ricercato'};
+    const prompt=`Sei un nutrizionista sportivo e chef esperto. Sostituisci SOLO QUESTO pasto di un piano alimentare giornaliero in italiano con un'alternativa originale e diversa.
+Dati:
+- Slot da sostituire: "${m.label}" (~${mealKcal} kcal, Proteine ~${mealP}g, Carboidrati ~${mealC}g, Grassi ~${mealF}g)
+- Piatto attuale da sostituire: "${m.dish.name}"
+- Stile alimentare: ${typeNames[DIET_STATE.type]||DIET_STATE.type}
+- Tipologia di cibo / cucina richiesta: ${DIET_STATE.cuisine?DIET_STATE.cuisine+' (rispetta questa tipologia gastronomica)':'libera'}
+- Note / esclusioni: ${DIET_STATE.altNotes||'nessuna'}
+- Tempo di preparazione: ${timeNames[DIET_STATE.time]} | Budget: ${budgetNames[DIET_STATE.budget]}
+- Piatti da NON ripetere (gli altri pasti del piano): [${others.join(', ')||'nessuno'}]
+
+Rispondi SOLO con un oggetto JSON valido (senza markdown, senza backtick) nel formato:
+{"name":"Nome del piatto","base":"Elenco ingredienti con grammature calibrate sui ~${mealKcal} kcal dello slot","prep":"Breve istruzione pratica di preparazione"}`;
+    const rawReply=await askGeminiWithFallback(userApiKey,prompt);
+    const cleaned=rawReply.replace(/```json/gi,'').replace(/```/g,'').trim();
+    const firstBrace=cleaned.indexOf('{'),lastBrace=cleaned.lastIndexOf('}');
+    if(firstBrace===-1||lastBrace===-1)throw new Error('Formato risposta AI non valido');
+    const item=JSON.parse(cleaned.slice(firstBrace,lastBrace+1));
+    m.dish={
+      name:String(item.name||'Alternativa su misura'),
+      base:String(item.base||'Ingredienti bilanciati secondo fabbisogno'),
+      prep:String(item.prep||''),
+      time:DIET_STATE.time,budget:DIET_STATE.budget
+    };
+    st.dietPlan.meals=meals;
+    renderDietPlan(meals,'✨ AI Gemini • Alternativa');
+    if(statusEl)statusEl.textContent='✅ Alternativa generata per '+m.label+': '+m.dish.name;
+    toast('🔄 Alternativa pronta per '+m.label);
+  }catch(err){
+    /* Fallback locale: nuovo piatto del database per lo stesso slot.
+       v27: scelta DIVERSA garantita — si filtra il pool per tipo alimentare
+       escludendo il piatto attuale e gli altri pasti; pickBestMeal da solo
+       poteva restituire lo stesso piatto se il tier era povero. */
+    const dbKey=(buildMealSlots(DIET_STATE.mealsCount,DIET_STATE.snacksCount)||[]).find(s=>s.key===m.key)?.dbKey||'pranzo';
+    const byType=(MEAL_DB[dbKey]||[]).filter(d=>d.types.includes(DIET_STATE.type));
+    const poolAll=byType.length?byType:(MEAL_DB[dbKey]||[]);
+    let cand=poolAll.filter(d=>d.name!==m.dish.name&&!others.includes(d.name));
+    if(!cand.length)cand=poolAll.filter(d=>d.name!==m.dish.name);
+    if(!cand.length)cand=(MEAL_DB[dbKey]||[]).filter(d=>d.name!==m.dish.name);
+    const dish=cand.length?cand[Math.floor(Math.random()*cand.length)]:pickBestMeal(dbKey,others.concat([m.dish.name]));
+    if(dish&&dish.name){
+      m.dish=dish;st.dietPlan.meals=meals;
+      renderDietPlan(meals,'🔄 Alternativa locale • '+m.label);
+      toast(userApiKey?'⚠️ Gemini non raggiungibile: alternativa dal database locale':'ℹ️ API key Gemini assente: alternativa dal database locale (Sezione 9 per attivarla)');
+      if(statusEl)statusEl.textContent='⚠️ Alternativa dal database locale ('+err.message+').';
+    }else{
+      toast('⚠️ Alternativa non disponibile al momento, riprova');
+    }
+  }finally{
+    btns.forEach(b=>b.disabled=false);
   }
 }
 
@@ -4479,7 +4592,7 @@ function initDietUI(){
     st.dietPrefs = { ...DIET_STATE };
     save();
   } else {
-    Object.assign(DIET_STATE, { sex:'m', age:28, w:75, h:178, act:1.55, goal:'bulk', type:'omnivore', altNotes:'', mealsCount:3, snacksCount:1, time:'fast', budget:'normal' });
+    Object.assign(DIET_STATE, { sex:'m', age:28, w:75, h:178, act:1.55, goal:'bulk', type:'omnivore', altNotes:'', cuisine:'', mealsCount:3, snacksCount:1, time:'fast', budget:'normal' });
   }
   syncDietChipsUI();
   computeDietCalories();
@@ -4487,7 +4600,7 @@ function initDietUI(){
     renderDietPlan(st.dietPlan.meals);
   } else {
     const out = $('#diet-output');
-    if(out) out.innerHTML = '<div class="empty"><p class="mu" style="margin:0">Imposta obiettivo, tipo di dieta (anche completamente alternativa), numero di pasti e spuntini, poi premi <b>"Genera Dieta sul Fabbisogno"</b> o <b>"Genera Varietà con AI Gemini"</b>.</p></div>';
+    if(out) out.innerHTML = '<div class="empty"><p class="mu" style="margin:0">Imposta obiettivo, tipo di dieta, numero di pasti e spuntini (e se vuoi la tipologia di cibo, es. "etnico egiziano"), poi premi <b>"Genera dieta"</b> o <b>"Varietà"</b>. Su ogni pasto/spuntino trovi il pulsante <b>"🔄 Alternativa (Gemini)"</b> per cambiare solo quel pasto, e sotto il piano la <b>"Lista della spesa"</b>.</p></div>';
   }
   /* v24: convertitore macro→grammi (matrice per-100g + Open Food Facts) */
   const dpb=$('#diet-planner-box');
@@ -4505,31 +4618,22 @@ bindDietChips('diet-time-chips',   'time',        'dtime',   false);
 bindDietChips('diet-budget-chips', 'budget',      'dbudget', false);
 
 /* v25: i campi d-sex/d-age/d-w/d-h/d-act sono già gestiti dai CAMPI UNIFICATI
-   (bindBodyFields, due vie con Sezione 4 e Sezione 5): qui resta solo il campo
-   note per le diete alternative. */
-['#d-alt-notes'].forEach(sel => {
+   (bindBodyFields, due vie con Sezione 4 e Sezione 5): qui restano il campo
+   note per le diete alternative e il campo tipologia di cibo (v27). */
+['#d-alt-notes','#d-cuisine'].forEach(sel => {
   $(sel)?.addEventListener('input', () => {
     computeDietCalories();
     persistPersonalDietPrefs();
   });
 });
 
+/* v27: due soli tasti di generazione, entrambi via Gemini (fallback locale) */
 $('#gen-diet-btn')?.addEventListener('click', () => {
-  renderDietPlan(null);
-  toast('🥗 Piano alimentare generato sul tuo fabbisogno calorico!');
+  generateDietWithGemini('gen');
 });
 
 $('#gen-gemini-diet-btn')?.addEventListener('click', () => {
-  generateDietWithGemini(false);
-});
-
-$('#alt-diet-btn')?.addEventListener('click', () => {
-  generateDietWithGemini(true);
-});
-
-$('#shuffle-diet-btn')?.addEventListener('click', () => {
-  renderDietPlan(null);
-  toast('🎲 Nuove proposte gastronomiche generate!');
+  generateDietWithGemini('varieta');
 });
 
 $('#sync-cal-btn')?.addEventListener('click', () => {
@@ -4986,6 +5090,72 @@ document.addEventListener('click',ev=>{
 const ptChatUnsub=()=>{if(chatUnsub){chatUnsub();chatUnsub=null;return true;}return false;};
 const stopLinkWatch=()=>{if(linkUnsub){linkUnsub();linkUnsub=null;return true;}return false;};
 
+/* ============================================================================
+   v27 — STATI DI INTERFACCIA PER RUOLO
+   - ospite / individuale: il sito resta come è (tutte le sezioni visibili).
+   - coach SENZA clienti attivi: vede SOLO la sua dashboard in cima (per
+     aggiungere/selezionare clienti), il Corso METRA e le sezioni legali
+     (13 Normativa Privacy + 14 Termini di Servizio).
+   - coach CON clienti: dashboard in cima (selettore + profilo del cliente:
+     scheda, log, report, chat PT) + tutte le sezioni; la chat AI resta
+     privata del cliente e NON viene mostrata al coach.
+   - allenato: la dashboard di collegamento è SEMPRE in cima (dopo l'intro);
+     tutte le altre sezioni appaiono SOLO quando il collegamento è attivo.
+   ============================================================================ */
+function roleUIState(){
+  if(!currentUser)return 'guest';
+  if(st.role==='coach'){
+    const mine=(st.clients||[]).filter(l=>l.status==='active'&&l.coach===currentUid);
+    return mine.length?'coach-clients':'coach-empty';
+  }
+  if(st.role==='allenato'){
+    const act=(st.clients||[]).find(l=>l.status==='active'&&l.athlete===currentUid);
+    return act?'allenato-linked':'allenato-solo';
+  }
+  return 'individuale';
+}
+function applyRoleUI(){
+  /* mappa definita QUI dentro (v27 fix): updateAuthUI viene chiamata anche
+     all'avvio, PRIMA della riga dove prima stava la const (errore TDZ) */
+  const ROLE_SECTIONS={
+    'coach-empty':     ['coach-dash','metodo','privacy','termini'],
+    'coach-clients':   ['coach-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','store','progressi','metodo','privacy','termini'],
+    'allenato-solo':   ['athlete-dash','metodo','privacy','termini'],
+    'allenato-linked': ['athlete-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','pesate','ai-coach','store','progressi','metodo','privacy','termini']
+  };
+  const state=roleUIState();
+  const vis=ROLE_SECTIONS[state];
+  document.body.dataset.roleState=state;
+  /* v27: le sezioni 10-14 (store/progressi/metodo/privacy/termini) sono FUORI
+     da <main> nel markup storico: il selettore copre entrambe le posizioni */
+  const SECS=$$('main section[id], body > section[id]');
+  SECS.forEach(sec=>{
+    if(sec.id==='coach-dash'){
+      sec.style.display=(state==='coach-empty'||state==='coach-clients')?'block':'none';return;
+    }
+    if(sec.id==='athlete-dash'){
+      sec.style.display=(state==='allenato-solo'||state==='allenato-linked')?'block':'none';return;
+    }
+    if(!vis){sec.style.display='';return;} /* ospite/individuale: tutto com'era */
+    sec.style.display=vis.includes(sec.id)?'block':'none';
+  });
+  /* nav e hero: nascondi i link che puntano a sezioni non visibili */
+  const hidden={};
+  SECS.forEach(sec=>{if(sec.style.display==='none')hidden['#'+sec.id]=1;});
+  if(hidden['#pesate'])hidden['#calendario']=1; /* il calendario vive dentro l'area personale */
+  $$('#main-nav a[href^="#"], .hero a[href^="#"]').forEach(a=>{
+    const h=a.getAttribute('href')||'';
+    a.style.display=hidden[h]?'none':'';
+  });
+  /* v27: i gruppi del menu che sono rimasti SENZA link visibili si nascondono
+     (es. "Allenamento" e "Misurazioni" per coach senza clienti / allenato solo) */
+  $$('#main-nav .navg').forEach(gr=>{
+    const links=[...gr.querySelectorAll('.navm a[href^="#"]')];
+    const anyVisible=links.some(a=>a.style.display!=='none');
+    gr.style.display=(links.length&&!anyVisible)?'none':'';
+  });
+}
+
 function renderRolePanels(){
   renderRoleBanner();
   renderLinkBox();
@@ -4994,6 +5164,7 @@ function renderRolePanels(){
   renderChatSessions();
   updateNotifBadge();
   renderStoreWait();
+  applyRoleUI(); /* v27: stati di interfaccia per ruolo */
   const nb=$('#notif-btn'); if(nb)nb.style.display=currentUser?'inline-flex':'none';
 }
 function renderRoleBanner(){
@@ -5027,8 +5198,15 @@ function renderRoleBanner(){
 async function confirmLinkRequest(id,cons){
   const l=(st.clients||[]).find(x=>x.id===id)||{};
   const patch={status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false};
+  const syncLocal=()=>{
+    /* v27: aggiorna SUBITO anche la copia locale: la richiesta confermata
+       sparisce dalla lista "pending" senza attendere lo snapshot del cloud */
+    const loc=(st.clients||[]).find(y=>y.id===id);
+    if(loc){loc.status='active';loc.consenso=cons;loc.confirmedAt=patch.confirmedAt;loc.schedaApplied=false;}
+  };
   try{
     await window.FormaCloud.saveLink(id,patch);
+    syncLocal();
     return true;
   }catch(e1){
     const doc={
@@ -5040,6 +5218,7 @@ async function confirmLinkRequest(id,cons){
     };
     try{
       await window.FormaCloud.createLink(id,doc);
+      syncLocal();
       console.warn('[FORMA] conferma: documento ricreato (update negato)',e1);
       return true;
     }catch(e2){
@@ -5198,6 +5377,13 @@ async function coachAddClient(){
     /* v24: l'ID della stanza chat/link è l'UNIONE ORDINATA dei due UID —
        identica per entrambi i lati, non serve scambiarla. */
     const id=convId(currentUid,rec.uid);
+    /* v27: NON riscrivere un collegamento esistente: se è ATTIVO non si invia
+       nulla (niente richiesta fantasma), se è già PENDING non si resetta.
+       Prima la ricreazione riportava il collegamento attivo a "pending": la
+       richiesta sembrava permanere anche dopo la conferma dell'atleta. */
+    const existing=await window.FormaCloud.getLink(id).catch(()=>null);
+    if(existing&&existing.status==='active')return toast('🤝 Collegamento GIÀ attivo con questo atleta: nessuna nuova richiesta necessaria');
+    if(existing&&existing.status==='pending')return toast('⏳ Richiesta già inviata e in attesa della conferma dell\'atleta');
     await window.FormaCloud.createLink(id,{coach:currentUid,coachName:currentUser,athlete:rec.uid,athleteName:rec.name||'Atleta',users:[currentUid,rec.uid],status:'pending',requestedBy:'coach',createdAt:new Date().toISOString()});
     /* v20: l'atleta vede il box di conferma SOLO con ruolo "Allenato". Il ruolo
        è scritto dall'atleta nel SUO documento linkCodes (leggibile ai coach):
@@ -5888,6 +6074,7 @@ document.addEventListener('click',ev=>{
   else if(x=g('[data-sort]')){st.sort=x.dataset.sort;save();cfg();lib();}
   else if(x=g('[data-recent]')){openModal(+x.dataset.recent);}
   else if(g('#grocery-btn')){groceryList();}
+  else if(x=g('[data-meal-alt]')){regenerateMealWithGemini(+x.dataset.mealAlt);}
   else if(g('#bt-save')){st.bodyTarget={w:+$('#bt-w').value||null,date:$('#bt-date').value||'',startW:(Array.isArray(st.weights)&&st.weights.length)?st.weights[st.weights.length-1].w:null};save();renderDash();toast('⚖️ Obiettivo peso salvato: '+st.bodyTarget.w+' kg entro '+(st.bodyTarget.date||'—'));}
   else if(g('#cert-check-btn')){(async()=>{const out=$('#cert-check-out');const code=$('#cert-check-code').value.trim();if(!code){out.innerHTML='<span class="mu">Scrivi il codice (es. METRA-CERT-XXXXXXXX).</span>';return;}out.innerHTML='<span class="mu">⏳ Verifica in corso…</span>';const res=await checkCertificate(code);out.innerHTML=res.ok?`✅ <b>Certificato valido</b> — ${esc(res.data.name||'Atleta')}, corso completato il ${esc(res.data.date||'—')}`:`❌ ${esc(res.reason||'Codice non trovato')}`;})();}
   else if(g('#ob-wait-close')){confirmObDone();$('#ob-dlg').close();}
@@ -5951,7 +6138,9 @@ document.addEventListener('click',ev=>{
       if(ok){
         toast('🤝 Collegamento attivato con le autorizzazioni scelte');
         track('link','collegamento confermato');
-        renderLinkBox();
+        /* v27: la richiesta confermata SPARISCE subito (copia locale aggiornata
+           in confirmLinkRequest) e l'interfaccia passa alla vista completa */
+        renderRolePanels();
       }else{
         toast('⛔ Conferma negata: apri Console Firebase → Firestore → Rules, incolla il file firestore.rules del pacchetto e premi Pubblica, poi riprova.');
       }
@@ -6264,6 +6453,16 @@ window.FormaCloud = {
   },
 
   /* Collegamenti: richiesta Push dal coach, conferma esplicita dell'allenato */
+  async getLink(id) {
+    /* v27: lettura puntuale di un link (serve al coach per non riscrivere
+       richieste/collegamenti esistenti) */
+    if (!(await formaCloudInit())) return null;
+    const { doc, getDoc } = formaCloudSDK.fs;
+    try {
+      const s = await getDoc(doc(formaCloudSDK.db, 'links', id));
+      return s.exists() ? s.data() : null;
+    } catch (err) { console.warn('[FORMA] getLink:', err); return null; }
+  },
   async createLink(id, data) {
     if (!(await formaCloudInit())) throw new Error('Cloud non configurato');
     const { doc, setDoc } = formaCloudSDK.fs;
@@ -6289,16 +6488,27 @@ window.FormaCloud = {
     }
     const { collection, onSnapshot, query, where } = formaCloudSDK.fs;
     const db = formaCloudSDK.db;
-    const merge = {};
-    const apply = () => cb(Object.values(merge).map(x => Object.assign({ id: x.id }, x)));
-    const un1 = onSnapshot(query(collection(db, 'links'), where('coach', '==', uid)), snap => {
-      snap.forEach(d => { merge[d.id] = d.data(); });
+    /* v27 FIX "la richiesta permane": il vecchio buffer merge non rimuoveva
+       MAI i documenti spariti (richiesta rifiutata/ritirata/cancellata):
+       la copia vecchia restava nello stato e la richiesta appariva eterna.
+       Ora ogni snapshot RIGENERA l'elenco dalle query correnti: se un
+       documento non è più nel risultato (eliminato), scompare anche qui. */
+    const side1 = {}, side2 = {};
+    const apply = () => {
+      const out = [];
+      Object.keys(side1).forEach(k => { if (side1[k]) out.push(Object.assign({ id: k }, side1[k])); });
+      Object.keys(side2).forEach(k => { if (side2[k] && !side1[k]) out.push(Object.assign({ id: k }, side2[k])); });
+      cb(out);
+    };
+    const side = seen => snap => {
+      const now = {};
+      snap.forEach(d => { now[d.id] = d.data(); });
+      Object.keys(seen).forEach(k => { if (!now[k]) delete seen[k]; });
+      Object.assign(seen, now);
       apply();
-    }, err => console.warn('[FORMA] watchLinks coach:', err));
-    const un2 = onSnapshot(query(collection(db, 'links'), where('athlete', '==', uid)), snap => {
-      snap.forEach(d => { merge[d.id] = d.data(); });
-      apply();
-    }, err => console.warn('[FORMA] watchLinks athlete:', err));
+    };
+    const un1 = onSnapshot(query(collection(db, 'links'), where('coach', '==', uid)), side(side1), err => console.warn('[FORMA] watchLinks coach:', err));
+    const un2 = onSnapshot(query(collection(db, 'links'), where('athlete', '==', uid)), side(side2), err => console.warn('[FORMA] watchLinks athlete:', err));
     return () => { try { un1(); un2(); } catch (e) {} };
   },
 
@@ -6614,3 +6824,39 @@ setTimeout(resumeSessionHint, 2500);
 /* v25: pallino mascotte laterale — montato all'avvio, sempre disponibile
    (si aggiorna poi a ogni render della dashboard e dopo ogni cura) */
 try{mountPetBubble();}catch(e){}
+
+/* v26 — Sezioni legali (13 Normativa Privacy & 14 Termini di Servizio):
+   SEMPRE CHIUSE al caricamento; si aprono e chiudono SOLO con la freccia
+   a lato del titolo (clic sul titolo NON apre nulla). Un link diretto alla
+   sezione (#privacy / #termini: menu, footer o link dentro i Termini)
+   apre automaticamente la sezione richiesta, altrimenti il link non
+   porterebbe a nessun contenuto. Al prossimo caricamento tornano chiuse. */
+(() => {
+  const FOLDS=['privacy','termini'];
+  const setFold=(id,open)=>{
+    const body=document.getElementById(id+'-body');
+    const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
+    if(!body||!btn)return;
+    body.hidden=!open;
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  };
+  FOLDS.forEach(id=>{
+    const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
+    if(!btn||btn.dataset.foldBound==='1')return;
+    btn.dataset.foldBound='1';
+    btn.addEventListener('click',()=>{
+      const body=document.getElementById(id+'-body');
+      if(!body)return;
+      setFold(id,!!body.hidden); // se è chiusa -> aprila (e viceversa)
+    });
+  });
+  const openFromHash=()=>{
+    const h=(location.hash||'').replace('#','').toLowerCase();
+    if(!FOLDS.includes(h))return;
+    setFold(h,true);
+    const sec=document.getElementById(h);
+    if(sec){try{sec.scrollIntoView({block:'start'});}catch(e){}}
+  };
+  window.addEventListener('hashchange',openFromHash);
+  if((location.hash||'').length>1)setTimeout(openFromHash,150);
+})();
