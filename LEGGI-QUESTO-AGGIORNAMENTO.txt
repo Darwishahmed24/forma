@@ -1,94 +1,71 @@
 ============================================================
-FORMA 400 - Sistema METRA — AGGIORNAMENTO v30 (31/12/2026)
+FORMA 400 - Sistema METRA — AGGIORNAMENTO v27 (30/12/2026)
 ============================================================
 
-COSA È CAMBIATO (v30)
+COSA È CAMBIATO (v27)
 ---------------------
-1) INTERFACCIA "DA INDIVIDUALE" ANCHE PER COACH E ALLENATO
-   In cima al sito (solo per i ruoli Coach e Allenato) c'è una nuova
-   barra di scelta con DUE viste:
-   * 🏠 AREA PRIVATA (predefinita): TUTTO il sito normalmente, come un
-     utente individuale — sezioni 1-8, Store, Progressi, Corso METRA,
-     Coach AI e le normative.
-   * 🤝 CONDIVISIONE: la vista dedicata al collegamento — la dashboard
-     comunicativa (Coach: gestione clienti, profilo del cliente scelto,
-     log, report, chat PT — Allenato: pannello di collegamento, consensi,
-     scheda del coach, chat) + le sezioni di lavoro da 1 a 8 + i Progressi
-     + le normative.
-   La scelta resta salvata nel profilo: ti segue anche su altri dispositivi.
-   L'utente Individuale non vede la barra (per lui tutto com'era).
+1) DIETA: SOLO DUE TASTI DI GENERAZIONE
+   - "🍽️ Genera dieta (Gemini)" e "🎲 Varietà (Gemini)": entrambi usano
+     la tua API Gemini (senza chiave cadono sul database locale).
+   - I vecchi tasti "Chiedi Dieta Completamente Alternativa" e "Cambia
+     combinazione piatti" sono TOLTI: al loro posto, su OGNI pasto/spuntino
+     del piano c'è il pulsante "🔄 Alternativa (Gemini)" che sostituisce
+     SOLO quel pasto (gli altri restano identici).
+   - "🛒 Lista della spesa" ora sta IN FONDO al piano generato.
+   - Nuovo campo "Tipologia di cibo" (accanto ai tasti): scrivi per esempio
+     "etnico egiziano", "giapponese", "messicana"... e Gemini genera tutti
+     i pasti rispettando quella cucina. Funziona anche sull'Alternativa
+     del singolo pasto.
 
-2) DESCRIZIONI DEGLI ESERCIZI IN ITALIANO
-   Le indicazioni di esecuzione degli esercizi del Free Exercise DB
-   (prima in inglese) ora sono in ITALIANO nel dettaglio esercizio
-   ("Come si esegue"). La traduzione è integrata nel file freedb.js:
-   niente servizi esterni, funziona anche offline. Il testo originale
-   resta nel file come riferimento.
+2) COLLEGAMENTO COACH↔ALLENATO: LA RICHIESTA SI Toglie
+   - Appena l'atleta CONFERMA, la richiesta sparisce subito dal pannello
+     (prima restava visibile come se fosse ancora in attesa).
+   - Se il coach invia di nuovo la richiesta a un cliente GIÀ collegato,
+     l'app avvisa "collegamento già attivo" e non tocca nulla: prima
+     l'invio ripetuto riportava il collegamento attivo a "in attesa".
+   - Corretto anche un bug interno che teneva vive per sempre le vecchie
+     richieste rifiutate/ritirate.
 
-3) MOBILE: ESERCIZI A STRISCE STILE HEVY
-   Da telefono gli esercizi della scheda sono ancora più compatti:
-   ogni riga è una STRISCIA con l'icona rotonda della foto + il nome
-   piccolo + il riepilogo (serie × recupero) + la spunta. Le righe sono
-   separate da un filetto, l'esercizio completato si "spegne" (barrato).
-   Il tocco sul nome o sul chevron apre il pannello completo (recupero,
-   note, 1RM, griglia serie). Da PC le schede restano ESATTAMENTE
-   come prima (riquadri).
+3) RUOLO: UNA VOLTA PER ACCOUNT (NON PER DISPOSITIVO)
+   - Il ruolo (Allenatore / Allenato / Individuale) viene scritto sul
+     cloud SUBITO quando lo confermi: su un altro telefono o computer
+     NON viene più richiesto.
+   - Se avevi già scelto il ruolo ma il sito te lo richiedeva ancora,
+     ora si automatica: riconosce l'account dal cloud e salta il passo.
 
-4) FIX CHAT COACH↔ALLENATO ("i messaggi non arrivano più")
-   Trovata e sistemata la causa: il listener dei messaggi nasceva PRIMA
-   che la stanza di chat esistesse; le regole lo negavano e moriva per
-   sempre, così i messaggi nuovi non arrivavano più finché non si
-   riapriva la sezione. Ora:
-   * la stanza chat viene CREATA prima di attaccare l'ascolto;
-   * se lo snapshot dà errore, il listener si riattacca da solo (fino
-     a 3 volte);
-   * il box della chat VIVA viene PRESERVATO quando la dashboard coach o
-     il box collegamenti si aggiornano (niente più "Caricamento messaggi…"
-     a ogni aggiornamento e niente messaggi persi durante il rimontaggio);
-   * l'invio riprova una volta da solo prima di mostrare l'errore.
+4) INTERFACCE DIVERSE PER RUOLO
+   - COACH senza clienti collegati: vede SOLO la sua Dashboard in cima
+     ("+ Aggiungi cliente"), il Corso METRA e le due sezioni legali
+     (Normativa Privacy + Termini di Servizio). Tutto il resto è nascosto.
+   - COACH con clienti: la Dashboard con il selettore clienti sta in cima,
+     PRIMA di tutte le sezioni; selezioni il cliente e ne vedi scheda,
+     log, report e chat (se consentiti). La chat AI del cliente resta
+     PRIVATA e non compare mai al coach.
+   - ALLENATO: la Dashboard di collegamento al coach è SEMPRE in cima,
+     subito dopo l'introduzione del sito; TUTTO il resto (schede, calorie,
+     area personale, AI Coach...) appare SOLO quando il collegamento con
+     il coach è attivo.
+   - INDIVIDUALE: il sito resta esattamente com'era.
 
-RICORDA (v29)
--------------
-   - Spazio Personale visibile anche al coach; Coach AI in fondo fuori
-     numerazione (AI → Privacy → Termini, tutte senza numero, chiuse al
-     caricamento e apribili con la freccia); prova gratuita richiedibile
-     UNA volta sola per account.
-
-RICORDA (v28)
--------------
-   - Fix "ricaricamento infinito" all'invio dei messaggi (consensi).
-   - Corso METRA richiudibile con la freccia + look curato.
-   - Interfaccia telefono dedicata: azioni del giorno in griglia, toast
-     spostati più in alto; da PC tutto invariato.
+5) RICORDA (v26): Normativa Privacy e Termini di Servizio restano
+   sempre chiusi e si aprono solo con la freccia a lato del titolo.
 
 FILE DA CARICARE SU GITHUB (cartella del sito)
 ----------------------------------------------
    index.html
-   style.css
    main.js
-   freedb.js
    sw.js
-   README.md
+   firestore.rules   (invariato dalla v25: copia di sicurezza)
    LEGGI-QUESTO-AGGIORNAMENTO.txt
 
 REGOLE FIRESTORE
 ----------------
-   NESSUNA MODIFICA: restano le v25 (confermate funzionanti). La chat ora
-   funziona meglio senza toccare le regole (la stanza viene creata
-   dall'app prima di ascoltare).
+   NESSUNA MODIFICA: restano le v25. Se in Console leggi "FORMA 400 (v25)"
+   non toccare nulla.
 
 DOPO IL PUSH
 ------------
    - Attendi il deploy verde su GitHub Actions (1-2 minuti).
    - Apri il sito e ricarica DUE volte con Ctrl+F5 (cache).
-   - In Console (F12) devi leggere: "[FORMA] build v30".
-   - PROVE RAPIDE:
-     1) Con un account Coach o Allenato: in cima c'è la barra
-        "👁 Vista: 🏠 Area privata / 🤝 Condivisione". Privata = tutto
-        il sito; Condivisione = dashboard + sezioni 1-8 + Progressi.
-     2) Apri un esercizio della libreria: "Come si esegue" è in italiano.
-     3) Da telefono la scheda mostra gli esercizi come strisce con la
-        foto tonda; il tocco apre e chiude i dettagli.
-     4) Chat coach↔allenato: invia un messaggio con la pagina
-        dell'altro aperta — arriva senza riaprire nulla.
+   - In Console (F12) devi leggere: "[FORMA] build v27".
 ============================================================

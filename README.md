@@ -1,8 +1,6 @@
 # FORMA 400 — Sistema METRA
 
-App fitness single-page (build v30): generatore di schede basato su principi, **897 esercizi** del Free Exercise DB di yuhonas (GitHub) con **foto e video reali** e doppia foto 0/1 (posizione iniziale/contrazione), ruoli Allenatore/Allenato/Sportivo con collegamento coach↔atleta, piani Base/Pro, test di sbarramento nel corso, effetti audio con ducking, calendario di rintracciamento, telemetria per il coach, chat PT↔atleta, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta, AI Coach, **Dashboard Progressi** (tonnellaggio, streak, grafici), **Modalità Allenamento** a schermo intero, **multi-scheda** e **Sistema METRA PRO** (corso di teoria + quiz + certificato + sincronizzazione cloud). Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
-
-**Novità v30**: vista **Area privata / Condivisione** per Coach e Allenato (barra di scelta in cima: privata = tutto il sito, condivisione = dashboard comunicativa + sezioni di lavoro 1-8 + Progressi), **descrizioni degli esercizi in italiano**, esercizi su telefono a **strisce stile Hevy** (foto tonda + nome + riepilogo, riga apribile) e **chat coach↔atleta più robusta** (stanza creata prima dell'ascolto, riattacchi automatici, box preservato).
+App fitness single-page (v17): generatore di schede basato su principi, **897 esercizi** del Free Exercise DB di yuhonas (GitHub) con **foto e video reali** e doppia foto 0/1 (posizione iniziale/contrazione), ruoli Allenatore/Allenato/Sportivo con collegamento coach↔atleta, piani Base/Pro, test di sbarramento nel corso, effetti audio con ducking, calendario di rintracciamento, telemetria per il coach, chat PT↔atleta, calcolatori (calorie, macro, acqua, cardio, 1RM), area personale con pesate e storico, generatore di dieta, AI Coach, **Dashboard Progressi** (tonnellaggio, streak, grafici), **Modalità Allenamento** a schermo intero, **multi-scheda** e **Sistema METRA PRO** (corso di teoria + quiz + certificato + sincronizzazione cloud). Dati utente **solo su Firebase Firestore**: nessun dato salvato nel browser, ogni utente ritrova il suo storico su qualsiasi dispositivo.
 
 ---
 
@@ -114,7 +112,7 @@ Apri il sito e prova in ordine:
 L'AI (chat + **rigeneratore dieta con Gemini**) usa la **chiave personale di ogni utente**:
 
 1. Crea la tua chiave gratuita su **https://aistudio.google.com** (Get API key).
-2. Nell'app: **Spazio Personale → registrati/accedi → sezione Coach AI (in fondo alla pagina) → pulsante "Registra API Gemini"** → incolla la chiave.
+2. Nell'app: **Spazio Personale → registrati/accedi → Sezione 9 (AI Coach) → pulsante "Registra API Gemini"** → incolla la chiave.
 3. Da quel momento la chiave è salvata nel **tuo profilo cloud** e funziona su ogni dispositivo, anche nel **"Rigenera dieta con AI"** della Sezione dieta (senza chiave l'app genera comunque un menu dal database locale).
 4. Verifica: dopo averla salvata appare "🟢 Gemini Personale Attiva". Se il rigeneratore dieta risponde "⚠️ Fallback su database locale", la chiave non è valida o è scaduta: rigenerala su AI Studio e aggiornala.
 
@@ -180,7 +178,7 @@ FORMA 400 è pensato per essere usato da chiunque (in futuro anche con abbonamen
 - **Isolamento totale**: le regole `firestore.rules` garantiscono che un utente può leggere/scrivere **solo il proprio** documento.
 - **Nessun tracker, nessuna pubblicità, nessuna analisi**: Google Analytics resta disattivato; nessun servizio di terze parti oltre a Firebase (autenticazione/dati) e, per chi la attiva, Gemini.
 - **API key mai nel codice**: la configurazione Firebase vive solo nel Secret GitHub; la chiave Gemini di ogni utente vive solo nel suo profilo privato.
-- **Mai incollare la chiave Gemini nei Secrets di GitHub**: è una cosa diversa dalla configurazione Firebase (le chiavi AI Studio iniziano con `AQ.Ab8`, quelle Firebase con `AIzaSy`). Se una chiave Gemini finisce pubblicata, va **revocata subito** su https://aistudio.google.com (API keys → Elimina) e rigenerata: usala solo dentro l'app (sezione Coach AI, in fondo alla pagina).
+- **Mai incollare la chiave Gemini nei Secrets di GitHub**: è una cosa diversa dalla configurazione Firebase (le chiavi AI Studio iniziano con `AQ.Ab8`, quelle Firebase con `AIzaSy`). Se una chiave Gemini finisce pubblicata, va **revocata subito** su https://aistudio.google.com (API keys → Elimina) e rigenerata: usala solo dentro l'app (Sezione 9).
 - La sessione di login (il "ricordami") è gestita da Firebase Auth nel browser: è l'unica cosa che resta in locale, e non contiene dati.
 - I vecchi dati salvati nel browser dalle versioni precedenti vengono migrati automaticamente sul cloud al primo login e poi rimossi.
 - Le foto degli esercizi sono **file locali** del sito (nessuna CDN esterna che può sparire) con crediti in `CREDITS-FOTO.txt`.
@@ -201,7 +199,7 @@ FORMA 400 è pensato per essere usato da chiunque (in futuro anche con abbonamen
 | Il sito mostra una VECCHIA versione dopo l'upload (stile o file mancanti) | Il workflow non è partito: file `.github/workflows/deploy-pages.yml` corrotto (es. riga `branches:` rovinata) oppure run rossa in Actions | Apri il file nel repo e verifica le righe `branches:` / `- main`; poi controlla la spunta verde nella tab Actions |
 | Actions rossa "Secret FIREBASE_CONFIG non impostato" | Secret mancante/vuoto | FASE 3 punto 4 |
 | Actions rossa "Trovata una chiave API hardcoded" | Qualcuno ha committato una chiave nel codice | Rimuovila, ruotala su Google Cloud, usa il Secret |
-| "⚠️ Fallback su database locale" (dieta AI) | Chiave Gemini assente/scaduta | sezione Coach AI (in fondo) → Registra API Gemini |
+| "⚠️ Fallback su database locale" (dieta AI) | Chiave Gemini assente/scaduta | Sezione 9 → Registra API Gemini |
 
 ## Deploy dopo ogni modifica
 

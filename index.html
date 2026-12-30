@@ -118,20 +118,6 @@
   </div>
 </div>
 
-<!-- SEZIONE SCELTA VISTA (v30): solo ruoli Coach e Allenato.
-     Area privata = TUTTO il sito come un utente individuale;
-     Condivisione = dashboard comunicativa + sezioni di lavoro 1-8 + Progressi. -->
-<section id="mode-dash" style="display:none" aria-label="Scelta della vista">
-  <div class="w">
-    <div class="mode-bar">
-      <span class="mode-lab">👁 Vista:</span>
-      <button type="button" class="chip mode-btn" data-mode="privata">🏠 Area privata</button>
-      <button type="button" class="chip mode-btn" data-mode="condivisione">🤝 Condivisione</button>
-      <span class="mu mode-hint" id="mode-hint"></span>
-    </div>
-  </div>
-</section>
-
 <!-- SEZIONE DASHBOARD COACH (v27): selettore clienti subito dopo l'intro -->
 <!-- Solo ruolo Coach: senza clienti resta solo questa + corso + sezioni legali; con clienti mostra il profilo del cliente selezionato -->
 <section id="coach-dash" style="display:none">
@@ -595,104 +581,10 @@
   </div>
 </section>
 
-</main>
-
-<!-- SEZIONE 9: STORE ONLINE (in fase di elaborazione) -->
-<section id="store">
+<!-- SEZIONE 9: COACH AI PERSONAL TRAINER -->
+<section id="ai-coach">
   <div class="w">
-    <h2>9. Store Online <span class="wip-badge big">🚧 In fase di elaborazione</span></h2>
-    <p class="mu">Il negozio ufficiale FORMA METRA è in preparazione: catalogo, carrello e pagamenti non sono ancora attivi e <b>nessun prodotto è acquistabile</b>. Questa sezione è un'anteprima non vincolante.</p>
-    <div class="store-grid">
-      <article class="store-card">
-        <div style="font-size:42px">👕</div>
-        <h3>Abbigliamento tecnico</h3>
-        <p class="mu">T-shirt, Felpe e accessori con il marchio FORMA METRA.</p>
-        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
-      </article>
-      <article class="store-card">
-        <div style="font-size:42px">🏋️</div>
-        <h3>Attrezzi & accessori</h3>
-        <p class="mu">Kit home-gym selezionati: bande, kettlebell, manubri, ganci di trazione.</p>
-        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
-      </article>
-      <article class="store-card">
-        <div style="font-size:42px">📚</div>
-        <h3>Ebook & piani</h3>
-        <p class="mu">Guide didattiche e programmi firmati Sistema METRA (PDF scaricabili).</p>
-        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
-      </article>
-    </div>
-    <div class="store-notify">
-      <p style="margin:0 0 10px;font-weight:600">Vuoi essere avvisato all'apertura? Lascia la tua email:</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input type="email" id="store-wait-email" placeholder="la-tua-email@gmail.com" style="min-width:220px;flex:1">
-        <button class="btn" id="store-wait-btn" style="padding:8px 18px">📩 Registra la mia email</button>
-      </div>
-      <p class="mu" id="store-wait-msg" style="font-size:12px;margin:8px 0 0"></p>
-    </div>
-  </div>
-</section>
-
-<!-- SEZIONE 10: DASHBOARD PROGRESSI (sistema misurabile) -->
-<section id="progressi">
-  <div class="w">
-    <h2>10. I tuoi Progressi: tonnellaggio, streak e primati</h2>
-    <p class="mu">Il cuore del sistema misurabile: ogni sessione, ogni peso e ogni record diventano dati che puoi osservare, confrontare e battere. Allenati con criterio, non a caso.</p>
-    <div id="pro-expired"></div>
-    <!-- v27: la dashboard coach (selettore clienti) è ora in cima al sito, sezione coach-dash -->
-    <div id="dash-wrap"></div>
-  </div>
-</section>
-
-<!-- SEZIONE 11: CORSO SISTEMA METRA (PRO) — v27: come le sezioni legali,
-     resta CHIUSA e si apre/chiude SOLO con la freccia a lato del titolo; i link
-     diretti a #metodo (menu, hero, footer) la aprono automaticamente -->
-<section id="metodo" class="fold-sec">
-  <div class="w">
-    <div class="fold-head">
-      <h2>11. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
-      <button type="button" class="fold-arrow" data-fold="metodo"
-              aria-expanded="false" aria-controls="metodo-body"
-              title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
-    </div>
-    <div id="metodo-body" class="fold-body" hidden>
-    <p class="mu">Un corso pratico su fitness, anatomia applicata, biomeccanica e ipertrofia per programmare volumi, carichi e recupero con criterio scientifico, senza schede copiate a caso. Tecnica, periodizzazione, gestione della postura e basi nutrizionali orientate a forza, ricomposizione e massa muscolare — da fonti certe e verificabili. A chiusura del percorso sblocchi il pieno uso dello strumento FORMA per gestire schede, log, PR, tonnellaggio e check: così unisci metodo e strumento in un unico sistema misurabile, su misura e indipendente dalle app generiche.</p>
-    <div id="corso-lock" class="auth-gate" style="display:none">
-      <div style="font-size:42px">⭐</div>
-      <h3>Il percorso è incluso nel Sistema METRA PRO</h3>
-      <p class="mu" style="max-width:40em;margin:0"><b>10 moduli pratici + quiz + certificato.</b> Ogni modulo con fonti citate (ISSN, ACSM, NSCA, meta-analisi peer-reviewed) ed esempi applicati direttamente allo strumento. Attiva PRO con il codice ricevuto da Ahmed Darwish per iniziare subito.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
-        <button class="btn" data-pro-open>⭐ Attiva PRO con il tuo codice</button>
-      </div>
-    </div>
-    <div id="corso-body" style="display:none"></div>
-    <div class="cf" id="cert-verify" style="margin-top:16px;padding:16px;gap:10px">
-      <h4 style="margin:0">🔍 Verifica un certificato Sistema METRA</h4>
-      <p class="mu" style="margin:0;font-size:12.5px">Chi ha ricevuto un certificato può verificarne l'autenticità: ogni certificato pubblicato porta un codice univoco.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input id="cert-check-code" placeholder="METRA-CERT-XXXXXXXX" style="text-transform:uppercase;letter-spacing:.06em;min-width:220px">
-        <button class="btn" id="cert-check-btn" style="padding:8px 16px">Verifica</button>
-      </div>
-      <div id="cert-check-out" class="mu" style="font-size:13.5px"></div>
-    </div>
-    </div>
-  </div>
-</section>
-
-<!-- SEZIONE FUORI NUMERAZIONE: COACH AI (v29: spostata IN FONDO, fuori dalla
-     numerazione, PRIMA delle normative; per non disturbare visivamente resta
-     CHIUSA al caricamento e si apre/chiude SOLO con la freccia a lato del
-     titolo, esattamente come le sezioni legali; i link #ai-coach — menu
-     "AI Coach" — la aprono automaticamente) -->
-<section id="ai-coach" class="fold-sec">
-  <div class="w">
-    <div class="fold-head">
-      <h2>Coach AI Personal Trainer</h2>
-      <button type="button" class="fold-arrow" data-fold="ai-coach"
-              aria-expanded="false" aria-controls="ai-coach-body"
-              title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
-    </div>
-    <div id="ai-coach-body" class="fold-body" hidden>
+    <h2>9. Coach AI Personal Trainer</h2>
     <p class="mu">Nell'interfaccia pubblica è attivo l'assistente AI di base con risposte fisse e indicazioni generiche. Per sbloccare l'AI avanzata con Gemini, registrati o accedi e registra la tua API Gemini personale.</p>
     <div class="ai-layout">
     <div class="ai-box">
@@ -730,16 +622,89 @@
       <button class="chip" id="ai-hist-purge" style="width:100%;justify-content:center;font-size:12px;margin-top:8px">🗑 Elimina subito lo storico</button>
     </aside>
     </div>
+  </div>
+</section>
+
+</main>
+
+<!-- SEZIONE 10: STORE ONLINE (in fase di elaborazione) -->
+<section id="store">
+  <div class="w">
+    <h2>10. Store Online <span class="wip-badge big">🚧 In fase di elaborazione</span></h2>
+    <p class="mu">Il negozio ufficiale FORMA METRA è in preparazione: catalogo, carrello e pagamenti non sono ancora attivi e <b>nessun prodotto è acquistabile</b>. Questa sezione è un'anteprima non vincolante.</p>
+    <div class="store-grid">
+      <article class="store-card">
+        <div style="font-size:42px">👕</div>
+        <h3>Abbigliamento tecnico</h3>
+        <p class="mu">T-shirt, Felpe e accessori con il marchio FORMA METRA.</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+      <article class="store-card">
+        <div style="font-size:42px">🏋️</div>
+        <h3>Attrezzi & accessori</h3>
+        <p class="mu">Kit home-gym selezionati: bande, kettlebell, manubri, ganci di trazione.</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+      <article class="store-card">
+        <div style="font-size:42px">📚</div>
+        <h3>Ebook & piani</h3>
+        <p class="mu">Guide didattiche e programmi firmati Sistema METRA (PDF scaricabili).</p>
+        <div class="store-cta"><span class="wip-badge">Presto disponibile</span></div>
+      </article>
+    </div>
+    <div class="store-notify">
+      <p style="margin:0 0 10px;font-weight:600">Vuoi essere avvisato all'apertura? Lascia la tua email:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="email" id="store-wait-email" placeholder="la-tua-email@gmail.com" style="min-width:220px;flex:1">
+        <button class="btn" id="store-wait-btn" style="padding:8px 18px">📩 Registra la mia email</button>
+      </div>
+      <p class="mu" id="store-wait-msg" style="font-size:12px;margin:8px 0 0"></p>
     </div>
   </div>
 </section>
 
-<!-- NORMATIVA PRIVACY & TRATTAMENTO DEI DATI (sezione finale SENZA numero:
-     v26 sempre chiusa, si apre solo con la freccia a lato) -->
+<!-- SEZIONE 11: DASHBOARD PROGRESSI (sistema misurabile) -->
+<section id="progressi">
+  <div class="w">
+    <h2>11. I tuoi Progressi: tonnellaggio, streak e primati</h2>
+    <p class="mu">Il cuore del sistema misurabile: ogni sessione, ogni peso e ogni record diventano dati che puoi osservare, confrontare e battere. Allenati con criterio, non a caso.</p>
+    <div id="pro-expired"></div>
+    <!-- v27: la dashboard coach (selettore clienti) è ora in cima al sito, sezione coach-dash -->
+    <div id="dash-wrap"></div>
+  </div>
+</section>
+
+<!-- SEZIONE 12: CORSO SISTEMA METRA (PRO) -->
+<section id="metodo">
+  <div class="w">
+    <h2>12. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+    <p class="mu">Un corso pratico su fitness, anatomia applicata, biomeccanica e ipertrofia per programmare volumi, carichi e recupero con criterio scientifico, senza schede copiate a caso. Tecnica, periodizzazione, gestione della postura e basi nutrizionali orientate a forza, ricomposizione e massa muscolare — da fonti certe e verificabili. A chiusura del percorso sblocchi il pieno uso dello strumento FORMA per gestire schede, log, PR, tonnellaggio e check: così unisci metodo e strumento in un unico sistema misurabile, su misura e indipendente dalle app generiche.</p>
+    <div id="corso-lock" class="auth-gate" style="display:none">
+      <div style="font-size:42px">⭐</div>
+      <h3>Il percorso è incluso nel Sistema METRA PRO</h3>
+      <p class="mu" style="max-width:40em;margin:0"><b>10 moduli pratici + quiz + certificato.</b> Ogni modulo con fonti citate (ISSN, ACSM, NSCA, meta-analisi peer-reviewed) ed esempi applicati direttamente allo strumento. Attiva PRO con il codice ricevuto da Ahmed Darwish per iniziare subito.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+        <button class="btn" data-pro-open>⭐ Attiva PRO con il tuo codice</button>
+      </div>
+    </div>
+    <div id="corso-body" style="display:none"></div>
+    <div class="cf" id="cert-verify" style="margin-top:16px;padding:16px;gap:10px">
+      <h4 style="margin:0">🔍 Verifica un certificato Sistema METRA</h4>
+      <p class="mu" style="margin:0;font-size:12.5px">Chi ha ricevuto un certificato può verificarne l'autenticità: ogni certificato pubblicato porta un codice univoco.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="cert-check-code" placeholder="METRA-CERT-XXXXXXXX" style="text-transform:uppercase;letter-spacing:.06em;min-width:220px">
+        <button class="btn" id="cert-check-btn" style="padding:8px 16px">Verifica</button>
+      </div>
+      <div id="cert-check-out" class="mu" style="font-size:13.5px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- SEZIONE 13: NORMATIVA PRIVACY & TRATTAMENTO DEI DATI (v26: sempre chiusa, si apre solo con la freccia a lato) -->
 <section id="privacy" class="fold-sec">
   <div class="w">
     <div class="fold-head">
-      <h2>Normativa Privacy &amp; Trattamento dei Dati</h2>
+      <h2>13. Normativa Privacy &amp; Trattamento dei Dati</h2>
       <button type="button" class="fold-arrow" data-fold="privacy"
               aria-expanded="false" aria-controls="privacy-body"
               title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
@@ -834,11 +799,11 @@
   </div>
 </section>
 
-<!-- TERMINI DI SERVIZIO (sezione finale SENZA numero: v26 sempre chiusa, si apre solo con la freccia a lato) -->
+<!-- SEZIONE 14: TERMINI DI SERVIZIO (v26: sempre chiusa, si apre solo con la freccia a lato) -->
 <section id="termini" class="fold-sec">
   <div class="w">
     <div class="fold-head">
-      <h2>Termini di Servizio</h2>
+      <h2>14. Termini di Servizio</h2>
       <button type="button" class="fold-arrow" data-fold="termini"
               aria-expanded="false" aria-controls="termini-body"
               title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
