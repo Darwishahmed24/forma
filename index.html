@@ -674,10 +674,18 @@
   </div>
 </section>
 
-<!-- SEZIONE 12: CORSO SISTEMA METRA (PRO) -->
-<section id="metodo">
+<!-- SEZIONE 12: CORSO SISTEMA METRA (PRO) — v27: come le sezioni legali 13/14,
+     resta CHIUSA e si apre/chiude SOLO con la freccia a lato del titolo; i link
+     diretti a #metodo (menu, hero, footer) la aprono automaticamente -->
+<section id="metodo" class="fold-sec">
   <div class="w">
-    <h2>12. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+    <div class="fold-head">
+      <h2>12. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+      <button type="button" class="fold-arrow" data-fold="metodo"
+              aria-expanded="false" aria-controls="metodo-body"
+              title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
+    </div>
+    <div id="metodo-body" class="fold-body" hidden>
     <p class="mu">Un corso pratico su fitness, anatomia applicata, biomeccanica e ipertrofia per programmare volumi, carichi e recupero con criterio scientifico, senza schede copiate a caso. Tecnica, periodizzazione, gestione della postura e basi nutrizionali orientate a forza, ricomposizione e massa muscolare — da fonti certe e verificabili. A chiusura del percorso sblocchi il pieno uso dello strumento FORMA per gestire schede, log, PR, tonnellaggio e check: così unisci metodo e strumento in un unico sistema misurabile, su misura e indipendente dalle app generiche.</p>
     <div id="corso-lock" class="auth-gate" style="display:none">
       <div style="font-size:42px">⭐</div>
@@ -696,6 +704,7 @@
         <button class="btn" id="cert-check-btn" style="padding:8px 16px">Verifica</button>
       </div>
       <div id="cert-check-out" class="mu" style="font-size:13.5px"></div>
+    </div>
     </div>
   </div>
 </section>

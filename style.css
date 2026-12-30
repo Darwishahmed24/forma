@@ -575,3 +575,137 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
 .base-details summary{list-style:none}
 .base-details summary::before{content:'▸ ';}
 .base-details[open] summary::before{content:'▾ ';}
+
+/* v26 — Sezioni legali richiudibili (13 Normativa Privacy, 14 Termini di
+   Servizio): SEMPRE CHIUSE al caricamento; si aprono e chiudono SOLO con la
+   freccia a lato del titolo (button.fold-arrow, logica in main.js). */
+.fold-sec{padding:40px 0 8px}
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.fold-head h2{flex:1 1 auto;min-width:0}
+.fold-arrow{flex:0 0 auto;width:48px;height:48px;border-radius:50%;
+  border:1.5px solid var(--ln);background:var(--cd);color:var(--pri);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.fold-arrow:hover{background:var(--pan);border-color:var(--pri);box-shadow:0 2px 10px rgba(43,63,240,.20)}
+.fold-arrow svg{display:block;transition:transform .22s ease}
+.fold-arrow[aria-expanded="true"]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.fold-arrow[aria-expanded="true"] svg{transform:rotate(90deg)}
+.fold-body[hidden]{display:none}
+/* il paragrafo introduttivo ora vive dentro il fold-body: mantengo lo stile
+   che prima arrivava da section>.w>p.mu */
+.fold-body>p.mu{margin:6px 0 22px;font-size:16px;max-width:46em}
+@media(max-width:640px){.fold-arrow{width:42px;height:42px}.fold-head{gap:10px}}
+
+/* ============================================================
+   v27 — CORSO METRA: sezione richiudibile (freccia a lato) + look curato
+   ============================================================ */
+#metodo.fold-sec>.w>.fold-body>.corso-head,
+#metodo .corso-head{
+  background:linear-gradient(135deg,var(--pan),var(--cd) 65%);
+  border:1px solid var(--pri);border-radius:20px;
+  box-shadow:0 6px 22px rgba(43,63,240,.08);
+}
+#metodo .corso-head h3{font-size:26px;letter-spacing:.01em}
+#metodo .prog-bar{background:color-mix(in srgb,var(--pri) 14%,var(--cd))}
+#metodo .prog-bar i{background:linear-gradient(90deg,var(--pri),var(--acc))}
+.corso-mod{transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.corso-mod summary{border-left:4px solid transparent;transition:background .15s ease,border-color .15s ease}
+.corso-mod[open]{box-shadow:0 4px 16px rgba(8,14,80,.07)}
+.corso-mod[open]>summary{border-bottom:1px solid var(--ln)}
+.corso-mod:not([open]):hover{transform:translateY(-1px);box-shadow:0 3px 12px rgba(8,14,80,.08)}
+.corso-mod summary::after{content:"▸";margin-left:auto;color:var(--mu);font-size:18px;transition:transform .18s ease;flex-shrink:0}
+.corso-mod[open] summary::after{transform:rotate(90deg);color:var(--pri)}
+.mod-num{border-radius:12px;box-shadow:inset 0 0 0 1px var(--ln)}
+.corso-mod.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 4%,var(--cd))}
+.corso-mod.done .mod-num{box-shadow:none}
+.corso-mod:not([open]) .corpo-lockrow{}
+.corso-mod .mu{min-width:0}
+#corso-lock{border-radius:20px}
+#corso-lock h3{font-size:24px}
+#metodo .cf#cert-verify{background:var(--cd)}
+
+/* ============================================================
+   v27 — MOBILE (≤760px): interfaccia dedicata al telefono
+   - esercizi della scheda = ELENCO di righe compatte apribili/chiudibili
+     (tocco sul nome o chevron ▾) invece di riquadri sempre aperti
+   - tabelle, barre delle azioni, dialoghi e notifiche riorganizzati
+   Da PC (desktop/tablet orizzontale) NIENTE cambia: questi stili valgono
+   solo sotto i 760px e gli elementi dedicati sono nascosti altrove.
+   ============================================================ */
+/* elementi dedicati mobile: nascosti su desktop */
+.mob-sum{display:none}
+.mob-exp{display:none}
+
+@media (max-width:760px){
+  /* ---- struttura generale più respirabile ---- */
+  .w{padding:0 14px}
+  section{padding:34px 0 6px}
+  header .w{height:auto;min-height:54px;gap:6px;padding:8px 12px}
+  .logo{font-size:26px}
+  nav{gap:4px}
+  nav a{padding:6px 10px;font-size:13px;white-space:nowrap}
+  #main-nav .navg b{font-size:10.5px}
+  h2{font-size:25px}
+  .tabs-bar{scroll-snap-type:x proximity;gap:6px;margin-bottom:12px}
+  .tab{scroll-snap-align:start;padding:6px 12px;font-size:15px}
+  .day-head{padding:12px;border-radius:14px}
+  .day-title input{width:100%;font-size:16px}
+  .day-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  .day-actions .btn,.day-actions .chip{width:100%;justify-content:center;margin:0;padding:10px 8px}
+  .fl{padding:14px;border-radius:16px}
+  .fl-top input{min-width:0}
+  .coach-bar{padding:12px;border-radius:16px}
+  .code-box b{font-size:18px}
+  dialog{width:calc(100% - 12px);max-width:calc(100vw - 12px);border-radius:18px;max-height:94vh}
+  /* toast delle notifiche: sopra il pallino mascotte e il banner install, mai coperto */
+  #ts{bottom:calc(150px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 20px);font-size:13.5px;padding:10px 16px;text-align:center}
+  /* pallino mascotte: ancorato in basso a destra SOPRA il banner install */
+  #pet-bubble{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  /* banner installazione PWA: compatto, a tutta larghezza utile, non copre i contenuti */
+  #install-banner{bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 20px)!important;border-radius:16px!important;font-size:12.5px!important;padding:10px 12px!important;gap:8px!important;flex-wrap:wrap!important;justify-content:center!important}
+  @media (max-width:560px){#install-banner span{display:none!important}}
+  /* griglia libreria: due colonne compatte */
+  .mn{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mn .card{padding:8px}
+  .mn .card h3{font-size:15px;margin:8px 3px 2px}
+  .mn .card .mu{font-size:11px;margin:0 3px 6px}
+  .mn .card .fg{max-height:130px;border-radius:12px}
+  .mn .card .add{padding:6px 10px;font-size:12px;width:100%}
+  .mn .card .row{flex-direction:column;align-items:stretch;gap:6px}
+  .mn .card .lv{align-self:flex-start}
+  /* ---- SCHEDA: righe-esercizio come elenco espandibile ---- */
+  .it{grid-template-columns:46px minmax(0,1fr) auto auto;grid-template-areas:"ph nm ac exp";gap:6px 10px;align-items:center;padding:10px;border-radius:14px}
+  .it .th{grid-area:ph;width:46px;aspect-ratio:1;border-radius:10px}
+  .it .nm{grid-area:nm;min-width:0}
+  .it .nm b{font-size:15px;line-height:1.25;white-space:normal}
+  .it .nm .mu{display:none}
+  .it .nm .mob-sum{display:block;font-size:11.5px;color:var(--mu);margin-top:1px}
+  .it .ac{grid-area:ac;margin-left:0;gap:5px}
+  .it .ac button{width:36px;height:34px}
+  .it:not(.open) .ac button:not(.chk){display:none}
+  .it:not(.open) .ed,.it:not(.open) .sets-wrap{display:none!important}
+  .it .mob-exp{grid-area:exp;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--bg);border:1px solid var(--ln);color:var(--mu);cursor:pointer;font-size:15px;padding:0;transition:transform .18s ease,background .18s ease,color .18s ease}
+  .it .mob-exp:hover{border-color:var(--pri);color:var(--pri)}
+  .it.open{grid-template-columns:46px minmax(0,1fr);grid-template-areas:"ph nm exp" "ac ac ac" "ed ed ed" "sets sets sets";padding-bottom:14px}
+  .it.open .mob-exp{background:var(--pri);color:#fff;border-color:var(--pri);transform:rotate(180deg)}
+  .it.open .ac{margin-top:8px;justify-content:flex-start;flex-wrap:wrap}
+  .it.open .nm .mu{display:block;font-size:11.5px}
+  .it .ed{grid-area:ed}
+  .it .sets-wrap{grid-area:sets}
+  .it.ss-linked{margin-top:0}
+  /* chat PT: più spazio ai messaggi, input sempre raggiungibile */
+  .pt-chat-box{padding:10px}
+  .pt-msgs{max-height:42vh}
+  .pt-in{gap:6px}
+  .pt-in .btn{padding:9px 12px;font-size:13px}
+  .pt-in .chip{padding:8px 10px;font-size:12px}
+  /* log attività e notifiche: righe più leggere */
+  .log-item{padding:8px 10px}
+  .hist-item{padding:9px 10px;font-size:12.5px;flex-wrap:wrap}
+}
+@media (max-width:560px){
+  .it{grid-template-columns:42px minmax(0,1fr) auto auto}
+  .it .th{width:42px}
+  .day-actions{grid-template-columns:1fr 1fr}
+  .kpi-row{grid-template-columns:1fr 1fr}
+}
