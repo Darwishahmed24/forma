@@ -502,3 +502,39 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
 .pro-banner .btn{background:var(--acc);color:#12182B;border:none;font-weight:700}
 .pro-banner .btn:hover{filter:brightness(1.05)}
 .pro-banner .chip{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
+
+/* ============================================================
+   v24 — RESPONSIVE + nuovi componenti (palestrato)
+   - Griglia auto-adattante: repeat + auto-fit + minmax → il layout
+     si adatta da solo a desktop e smartphone (niente bottoni manuali)
+   - Media query per < 760px: righe scheda, dashboard, chat
+   ============================================================ */
+.alt-list{display:grid;gap:8px}
+.alt-item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;flex-wrap:wrap}
+@media (max-width:760px){
+  .alt-item{align-items:flex-start}
+  .alt-item>div:nth-child(2){flex-basis:100%}
+}
+/* Dashboard e griglie generiche: si adattano da sole */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.pi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+/* Righe della scheda: su smartphone le azioni vanno sotto, non squeeze */
+@media (max-width:760px){
+  .it{grid-template-columns:56px 1fr;grid-template-areas:"ph nm" "ed ed" "ac ac"}
+  .it .th{grid-area:ph}
+  .it .nm{grid-area:nm}
+  .it .ed{grid-area:ed}
+  .it .ac{grid-area:ac;margin-top:6px}
+  .it .ac button{width:40px;height:36px}
+  .cf{grid-template-columns:1fr!important}
+  .dash-goal{grid-template-columns:1fr!important}
+  .wo-grid,.wo-row{grid-template-columns:1fr!important}
+  .pt-chat-box{max-height:46vh}
+  .pt-msgs{max-height:34vh}
+  body{padding:14px 10px 60px}
+  h1{font-size:28px}
+}
+/* Tablet: due colonne dove su desktop ce ne sono tre */
+@media (min-width:761px) and (max-width:1024px){
+  .dash-grid{grid-template-columns:repeat(2,1fr)}
+}

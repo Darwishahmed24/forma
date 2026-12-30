@@ -1,13 +1,68 @@
 rules_version = '2';
-// Regole di sicurezza Firestore — FORMA 400 (v16)
+// Regole di sicurezza Firestore — FORMA 400 (v21)
+// ⚠️ QUESTO FILE VA INCOLLATO IN: Console Firebase → Firestore Database →
+//    Rules → cancella tutto → incolla QUESTO contenuto → Pubblica.
+//    Il file su GitHub NON pubblica le regole: è solo una copia.
+//    Se in cima a QUESTO editor (dopo il publish) NON vedi "FORMA 400 (v21)",
+//    significa che le regole pubblicate non sono aggiornate.
+// ============================================================
+// NOVITÀ v20.1 (BUGFIX — chat PT "Missing or insufficient permissions"):
+//   la regola della chat usava request.resource.data.users ANCHE in lettura,
+//   ma in lettura request.resource non esiste → ogni getDoc/lista sulla
+//   conversazione era negata → ensureChatConv non creava mai il documento
+//   → il PRIMO messaggio coach↔cliente falliva sempre. Ora la lettura usa
+//   resource.data, la creazione request.resource.data, e i partecipanti
+//   (users) non sono modificabili dopo la creazione.
+// NOVITÀ v20 (BUGFIX — riscatto codici PRO "permission-denied"):
+//   la regola di update dei proCodes usava `!resource.data.userId` per
+//   riconoscere un codice PRESET. Il linguaggio delle regole NON applica
+//   la "truthiness" di JavaScript: `!''` su una STRINGA produce un ERRORE
+//   che fa fallire SEMPRE la regola → ogni "Attiva ora"/"Apri" dalla
+//   campanella moriva con "Verifica cloud non riuscita (permission-denied)".
+//   Ora il preset si riconosce con un confronto booleano esplicito
+//   (resource.data.userId == ''), che è l'unico modo valido.
+//   ⚠️ DOPO aver aggiornato il sito: ripubblica queste regole in Console
+//   Firebase → Firestore Database → Rules → Pubblica. Finché le regole
+//   vecchie restano pubblicate, i codici presetati restano non riscattabili
+//   e la chat PT dà "Missing or insufficient permissions".
+// ============================================================
+// NOVITÀ v19 (eliminazione account GDPR completa):
+//   quando l'utente preme "Elimina account e tutti i dati" l'app cancella
+//   dal cloud TUTTO ciò che lo riguarda. Le regole quindi permettono ora:
+//   - subRequests: l'utente può CANCELLARE le proprie richieste
+//   - storeWaitlist: l'utente può cancellare la propria voce
+//   - chat/msgs: i partecipanti possono cancellare i messaggi (diritto
+//     all'oblio — vince sull'audit; l'update resta vietato)
+//   - certificates: l'utente può aggiornare/cancellare SOLO i certificati
+//     con il proprio uid (i certificati dal v19 includono uid; i vecchi,
+//     senza uid, restano permanenti come prima)
+//   proCodes resta invece IMMUTABILE: audit log permanente con email
+//   mascherata — impedisce di liberare un codice già usato cancellando
+//   l'account (anti-abuso). Se serve, si cancella dalla Console Firebase.
+// ============================================================
+// NOVITÀ v18 (automazione codici PRO end-to-end):
+// - admins/{uid}: elenco degli amministratori. Si aggiunge SOLO dalla Console
+//   (Firestore → raccolta "admins" → ID documento = tuo User UID → campo
+//   ruolo = "admin"). Chi è in questa lista può: leggere TUTTE le richieste
+//   abbonamento, aggiornarle, creare documenti proCodes presetati e scrivere
+//   notifiche per gli utenti — cioè tutto ciò che fa il pannello privato
+//   admin/pannello-richieste-pro.html.
+// - subRequests: l'utente crea SOLO le proprie richieste e le legge; l'admin
+//   le legge tutte e le aggiorna (approvata / rifiutata).
+// - notifications: notifiche in-app per utente. Create SOLO dall'admin (codice
+//   PRO pronto, messaggi del gestore); l'utente legge/segna lette/cancella
+//   SOLO le proprie.
+// - proCodes: create ora permessa anche all'admin (documento presetato con
+//   userId vuoto e used:false, pronto per il primo riscatto). L'unico update
+//   ammesso è il RISCATTO del preset (vincola il codice al proprio account);
+//   dopo il riscatto il documento è immutabile e fa da audit log.
 // ============================================================
 // PRIVACY (GDPR):
 // - users/{uid}: l'utente legge/scrive SOLO il proprio documento
 //   (schede, pesate, storico, chat, telemetria, ruoli, consensi).
 // - proCodes/{hash}: codici PRO monousi. Lettura a utente autenticato,
 //   CREAZIONE solo dal primo riscattatore (il documento vincola in modo
-//   permanente il codice al suo userId) — NESSUN update/delete: il codice
-//   è immutabile dopo il riscatto e il documento fa da audit log.
+//   permanente il codice al suo userId) o dall'admin (documento presetato).
 // - linkCodes/{codice}: directory codici identificativi degli atleti.
 //   Lettura a utente autenticato (serve al coach per la richiesta Push),
 //   scrittura solo sul PROPRIo codice.
@@ -15,11 +70,24 @@ rules_version = '2';
 //   partecipanti. Il coach crea la richiesta; l'atleta conferma con i
 //   consensi GDPR; i log attività arrivano SOLO se l'atleta li ha autorizzati.
 // - chat/{convId}: canale PT ↔ atleta, accessibile SOLO ai due partecipanti.
-// - subRequests/{id}: richieste abbonamento (crea solo il richiedente).
+// - certificates/{code}: certificati verificabili pubblici in sola lettura.
+//
 // Incolla queste regole in: Console Firebase → Firestore Database
 // → Rules → incolla → Pubblica.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // v18: TRUE solo se l'account chiamante è registrato in admins/{uid}
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // v18: amministratori del sistema (aggiornati SOLO dalla Console Firebase)
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false; // Console Firebase bypassa le regole
+    }
 
     // Dati personali: solo il proprietario
     match /users/{uid} {
@@ -29,9 +97,24 @@ service cloud.firestore {
     // Codici PRO monouso: hash come ID, vincolati al primo account che li usa
     match /proCodes/{hash} {
       allow read: if request.auth != null;
+      // create: (a) primo riscattatore (vincola il codice al proprio uid),
+      //         (b) admin che PRESETA il codice (userId vuoto, used:false)
       allow create: if request.auth != null
-                    && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if false; // immutabile: audit log permanente
+                    && (request.resource.data.userId == request.auth.uid || isAdmin());
+      // v20 fix IMPORTANTE (era il bug "permission-denied"): il riscatto di un
+      // codice presetato è un UPDATE (la transazione scrive il documento).
+      // Permesso SOLO se il documento è ancora un preset: userId ASSENTE o
+      // VUOTO e used:false (confronti booleani ESPLICITI: il linguaggio delle
+      // regole non converte le stringhe in booleani, `!userId` dava errore e
+      // negava sempre; i documenti creati a mano dalla Console possono non
+      // avere il campo). Si vincola al PROPRIo account (used:true). Dopo il
+      // riscatto il codice torna immutabile: audit log permanente.
+      allow update: if request.auth != null
+                    && (!('userId' in resource.data) || resource.data.userId == '')
+                    && (!('used' in resource.data) || resource.data.used == false)
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.used == true;
+      allow delete: if false;
     }
 
     // Directory dei codici identificativi (richiesta Push coach → atleta)
@@ -42,53 +125,87 @@ service cloud.firestore {
     }
 
     // Collegamenti coach ↔ atleta: solo i due partecipanti (le identità coach/
-    // athlete non possono essere riscritte da nessuno dei due)
+    // athlete non possono essere riscritte da nessuno dei due).
+    // v21: il riconoscimento del partecipante usa ANCHE l'array users[] come
+    // fallback (se coach/athlete fossero stati scritti male da una versione
+    // vecchia dell'app, la conferma dell'atleta non doveva morire).
     match /links/{id} {
-      allow read, delete: if request.auth != null
-        && (request.auth.uid == resource.data.coach || request.auth.uid == resource.data.athlete);
+      function isLinkParticipant() {
+        return request.auth != null && (
+          request.auth.uid == resource.data.coach
+          || request.auth.uid == resource.data.athlete
+          || ('users' in resource.data && request.auth.uid in resource.data.users)
+        );
+      }
+      allow read, delete: if isLinkParticipant();
       allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.coach;
-      allow update: if request.auth != null
-        && (request.auth.uid == resource.data.coach || request.auth.uid == resource.data.athlete)
+        && (request.auth.uid == request.resource.data.coach
+            || ('users' in request.resource.data && request.auth.uid in request.resource.data.users));
+      allow update: if isLinkParticipant()
         && request.resource.data.coach == resource.data.coach
         && request.resource.data.athlete == resource.data.athlete;
     }
 
     // Chat PT ↔ Allenato: solo i due partecipanti
+    // v20 fix BUG ("Missing or insufficient permissions" sul primo messaggio):
+    // la vecchia regola combinata read+write usava request.resource.data.users
+    // ANCHE in lettura, ma in lettura request.resource non esiste → errore →
+    // OGNI lettura della conversazione era negata → ensureChatConv non creava
+    // mai il documento e il primo messaggio falliva sempre. Ora:
+    // - read: con resource.data (il documento ESISTENTE, deve contenerti);
+    // - create: con request.resource.data (il documento NUOVO con gli users);
+    // - update: solo se gli users NON cambiano (partecipanti immutabili);
+    // - delete: GDPR (diritto all'oblio) per i partecipanti.
     match /chat/{convId} {
-      allow read, write: if request.auth != null
+      allow read: if request.auth != null
+        && request.auth.uid in resource.data.users;
+      allow create: if request.auth != null
         && request.auth.uid in request.resource.data.users;
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.users
+        && request.resource.data.users == resource.data.users;
+      allow delete: if request.auth != null
+        && request.auth.uid in resource.data.users;
       match /msgs/{msgId} {
         function parentUsers() {
           return get(/databases/$(database)/documents/chat/$(convId)).data.users;
         }
         allow read: if request.auth != null && request.auth.uid in parentUsers();
         allow create: if request.auth != null && request.auth.uid in parentUsers();
-        allow update, delete: if false; // i messaggi sono immutabili (audit)
+        allow update: if false; // un messaggio non si modifica mai
+        // v19: i partecipanti possono CANCELLARE i messaggi (GDPR:
+        // diritto all'oblio quando l'account viene eliminato)
+        allow delete: if request.auth != null && request.auth.uid in parentUsers();
       }
     }
 
-    // Richieste abbonamento: solo il richiedente
+    // v19: Richieste abbonamento/rinnovo — l'utente crea SOLO le proprie e
+    // le legge; può CANCELLARE le proprie (GDPR: diritto all'oblio) ma non
+    // modificarle mai. L'ADMIN le legge tutte, le aggiorna e le cancella.
     match /subRequests/{id} {
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow read: if request.auth != null
+        && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if request.auth != null
+        && (isAdmin() || resource.data.uid == request.auth.uid);
     }
 
-    // Certificati verificabili: lettura pubblica (solo nome/data/codice),
-    // scrittura solo da utente autenticato al momento del completamento.
-    match /certificates/{code} {
-      allow read: if true;
-      allow create: if request.auth != null;
-      allow update, delete: if false;
+    // v18: Notifiche in-app per utente — create SOLO dall'admin (il codice PRO
+    // in chiaro dentro la notifica è visibile SOLO al destinatario); l'utente
+    // legge, segna lette e cancella SOLO le proprie.
+    match /notifications/{id} {
+      allow read, update, delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
+      allow create: if isAdmin();
     }
 
-    // Lista d'attesa Store: l'utente crea/aggiorna SOLO la propria voce;
-    // lettura riservata alla Console (l'admin la consulta per il lancio).
+    // Lista d'attesa Store: l'utente crea/aggiorna SOLO la propria voce e
+    // v19: la può CANCELLARE (GDPR). Lettura riservata alla Console.
     match /storeWaitlist/{uid} {
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow update: if request.auth != null && request.auth.uid == resource.data.uid;
-      allow read, delete: if false;
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.uid;
+      allow read: if false;
     }
 
     // Verifica email a due passaggi: il codice in chiaro è leggibile SOLO dalla
@@ -97,6 +214,18 @@ service cloud.firestore {
     match /verifications/{uid} {
       allow create, delete: if request.auth != null && request.auth.uid == uid;
       allow read, update: if false;
+    }
+
+    // Certificati verificabili: lettura pubblica (solo nome/data/codice),
+    // scrittura solo da utente autenticato al momento del completamento.
+    // v19: chi ha il PROPRIo uid nel documento può aggiornarlo/riscriverlo
+    // (così ensureCertCode non fallisce) e CANCELLARLO con l'account (GDPR).
+    // I certificati vecchi, senza uid, restano permanenti come prima.
+    match /certificates/{code} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
     }
 
     // Nessun'altra raccolta esiste: tutto il resto è negato.
