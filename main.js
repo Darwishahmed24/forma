@@ -6,7 +6,10 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
-   BUILD: v25 (2026-12-30) — conferma collegamento a prova di errore (niente
+   BUILD: v26 (2026-12-30) — le ultime due sezioni (13 Normativa Privacy e
+   14 Termini di Servizio) sono SEMPRE CHIUSE e si aprono solo con la freccia
+   a lato del titolo; ordine pagine corretto (13 prima di 14).
+   Precedente v25: conferma collegamento a prova di errore (niente
    diagnostica), campi unificati (peso/età/altezza/sesso), mascotte v2 (pallino
    laterale interattivo, animale da scegliere, fuga/ritorno 2 settimane), giorni
    della settimana logici sulle schede, ricette dieta già pesate in grammi.
@@ -14,7 +17,7 @@
    "[FORMA] build"), il browser sta servendo una versione vecchia:
    ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
-console.log('[FORMA] build v25 (2026-12-30) — conferma collegamento robusta + campi unificati + mascotte v2 (pallino laterale, fuga/ritorno) + giorni settimana logici + ricette con grammi. Regole Firestore: v25.');
+console.log('[FORMA] build v26 (2026-12-30) — sezioni legali (Normativa Privacy / Termini) sempre chiuse, apribili solo con la freccia a lato. Regole Firestore: v25 (invariate).');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -6614,3 +6617,39 @@ setTimeout(resumeSessionHint, 2500);
 /* v25: pallino mascotte laterale — montato all'avvio, sempre disponibile
    (si aggiorna poi a ogni render della dashboard e dopo ogni cura) */
 try{mountPetBubble();}catch(e){}
+
+/* v26 — Sezioni legali (13 Normativa Privacy & 14 Termini di Servizio):
+   SEMPRE CHIUSE al caricamento; si aprono e chiudono SOLO con la freccia
+   a lato del titolo (clic sul titolo NON apre nulla). Un link diretto alla
+   sezione (#privacy / #termini: menu, footer o link dentro i Termini)
+   apre automaticamente la sezione richiesta, altrimenti il link non
+   porterebbe a nessun contenuto. Al prossimo caricamento tornano chiuse. */
+(() => {
+  const FOLDS=['privacy','termini'];
+  const setFold=(id,open)=>{
+    const body=document.getElementById(id+'-body');
+    const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
+    if(!body||!btn)return;
+    body.hidden=!open;
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  };
+  FOLDS.forEach(id=>{
+    const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
+    if(!btn||btn.dataset.foldBound==='1')return;
+    btn.dataset.foldBound='1';
+    btn.addEventListener('click',()=>{
+      const body=document.getElementById(id+'-body');
+      if(!body)return;
+      setFold(id,!!body.hidden); // se è chiusa -> aprila (e viceversa)
+    });
+  });
+  const openFromHash=()=>{
+    const h=(location.hash||'').replace('#','').toLowerCase();
+    if(!FOLDS.includes(h))return;
+    setFold(h,true);
+    const sec=document.getElementById(h);
+    if(sec){try{sec.scrollIntoView({block:'start'});}catch(e){}}
+  };
+  window.addEventListener('hashchange',openFromHash);
+  if((location.hash||'').length>1)setTimeout(openFromHash,150);
+})();

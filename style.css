@@ -575,3 +575,23 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
 .base-details summary{list-style:none}
 .base-details summary::before{content:'▸ ';}
 .base-details[open] summary::before{content:'▾ ';}
+
+/* v26 — Sezioni legali richiudibili (13 Normativa Privacy, 14 Termini di
+   Servizio): SEMPRE CHIUSE al caricamento; si aprono e chiudono SOLO con la
+   freccia a lato del titolo (button.fold-arrow, logica in main.js). */
+.fold-sec{padding:40px 0 8px}
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.fold-head h2{flex:1 1 auto;min-width:0}
+.fold-arrow{flex:0 0 auto;width:48px;height:48px;border-radius:50%;
+  border:1.5px solid var(--ln);background:var(--cd);color:var(--pri);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.fold-arrow:hover{background:var(--pan);border-color:var(--pri);box-shadow:0 2px 10px rgba(43,63,240,.20)}
+.fold-arrow svg{display:block;transition:transform .22s ease}
+.fold-arrow[aria-expanded="true"]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.fold-arrow[aria-expanded="true"] svg{transform:rotate(90deg)}
+.fold-body[hidden]{display:none}
+/* il paragrafo introduttivo ora vive dentro il fold-body: mantengo lo stile
+   che prima arrivava da section>.w>p.mu */
+.fold-body>p.mu{margin:6px 0 22px;font-size:16px;max-width:46em}
+@media(max-width:640px){.fold-arrow{width:42px;height:42px}.fold-head{gap:10px}}
