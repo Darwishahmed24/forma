@@ -6,13 +6,15 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
-   BUILD: v23 (2026-12-30) — CHAT COACH↔ATLETA RIMOSSA + diagnostica regole
-   in-app sulla conferma collegamento, piani 7gg/Start 20€, ruolo una volta sola.
+   BUILD: v25 (2026-12-30) — conferma collegamento a prova di errore (niente
+   diagnostica), campi unificati (peso/età/altezza/sesso), mascotte v2 (pallino
+   laterale interattivo, animale da scegliere, fuga/ritorno 2 settimane), giorni
+   della settimana logici sulle schede, ricette dieta già pesate in grammi.
    Se questa riga NON compare in console (DevTools → Console → cerca
    "[FORMA] build"), il browser sta servendo una versione vecchia:
    ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
-console.log('[FORMA] build v24 (2026-12-30) — chat self-hosted ricostruita (stanza = UID ordinati, pairing email, notifiche) + mascotte/redenzione + sfida volume settimanale + esercizi alternativi + convertitore macro per-100g + regole da pubblicare: v21.');
+console.log('[FORMA] build v25 (2026-12-30) — conferma collegamento robusta + campi unificati + mascotte v2 (pallino laterale, fuga/ritorno) + giorni settimana logici + ricette con grammi. Regole Firestore: v25.');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -34,12 +36,24 @@ const EQ={
 };
 const LV=['','Principiante','Intermedio','Avanzato'];
 const GRP=['Petto','Schiena','Spalle','Braccia','Gambe','Core'];
+/* v25 — SPECIE MASCOTTE (NON generiche): l'utente SCEGLIE l'animale dal
+   pallino laterale, gli da un nome e se ne prende cura ogni giorno.
+   dog:true = regola speciale (il cane scappa dopo 2 allenamenti programmati
+   saltati DI FILA); le altre specie scappano dopo PET_ESCAPE_DAYS giorni
+   senza cure. Chi scappa torna SOLO dopo uno streak di cura di 2 settimane
+   (PET_RETURN_STREAK giorni di fila). */
 const PET_SPECIE=[
-  {e:'🐹',n:'Criceto Peppe'},{e:'🐱',n:'Gatto Bilanciere'},{e:'🐕',n:'Cane Kettlebell'},
-  {e:'🦅',n:'Falco Sgambato'},{e:'🐼',n:'Panda Panca'},{e:'🐺',n:'Lupo Lombari'},
-  {e:'🐯',n:'Tigre Tonneggio'},{e:'🐉',n:'Drago Deadlift'}
+  {e:'🐹',n:'Criceto Peppe',dog:false,desc:'Affettuoso e a bassa manutenzione: basta una cura al giorno.'},
+  {e:'🐱',n:'Gatto Bilanciere',dog:false,desc:'Indipendente ma esigente: si accorge subito se lo trascuri.'},
+  {e:'🐕',n:'Cane Kettlebell',dog:true,desc:'Il più fedele e il più esigente: 2 allenamenti DI FILA saltati (tra quelli programmati) e scappa.'},
+  {e:'🦅',n:'Falco Sgambato',dog:false,desc:'Ama la costanza: osserva il tuo leg day dall\'alto.'},
+  {e:'🐼',n:'Panda Panca',dog:false,desc:'Gentile gigante: cresce con il tuo tonnellaggio.'},
+  {e:'🐺',n:'Lupo Lombari',dog:false,desc:'Orgoglioso: non persegue chi si fa aspettare.'},
+  {e:'🐯',n:'Tigre Tonneggio',dog:false,desc:'Feroce nel volume: si alimenta delle tue serie.'},
+  {e:'🐉',n:'Drago Deadlift',dog:false,desc:'La specie leggendaria: merita cura quotidiana, altrimenti prende il volo.'}
 ];
-const REDEZ_GG=5;
+const PET_ESCAPE_DAYS=5;
+const PET_RETURN_STREAK=14;
 let swapCtx=null; /* {day,row,oldIdx} quando openModal arriva da una riga della scheda */
 const FOODS100=[
   ['Petto di pollo',165,31,0,3.6],['Tacchino (petto)',135,29,0,1.7],['Manzo magro (5%)',217,26,0,12],
@@ -182,6 +196,8 @@ const defaultState = () => ({
   consenso:{accessi:false, azioni:false, chat:false},
   telemetry:[], chatSessions:[], linkCode:'', clients:[], proRequests:[], proAudit:[],
   audioFx:true,
+  /* v25: mascotte (specie scelta, nome, stato fuga/ritorno) + cura giornaliera */
+  pet:null, petCheck:{}, volGoal:12000,
   bodyProfile: { sex:'m', age:28, w:75, h:178, act:1.55, calGoal:'bulk', watMin:60, watClim:'0', crdSteps:7000, crdGoal:'definizione', rmW:60, rmR:8 }
 });
 
@@ -234,6 +250,10 @@ function loadUserState(){
       proRequests:Array.isArray(s.proRequests)?s.proRequests:[],
       proAudit:Array.isArray(s.proAudit)?s.proAudit:[],
       audioFx:s.audioFx!==false,
+      /* v25: mascotte + cura + obiettivo volume settimanale */
+      pet:(s.pet&&typeof s.pet==='object')?s.pet:null,
+      petCheck:(s.petCheck&&typeof s.petCheck==='object')?s.petCheck:{},
+      volGoal:+s.volGoal||12000,
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
@@ -286,6 +306,11 @@ function applyProfileInputs(){
     if($('#wat-w'))   $('#wat-w').value   = bp.w ?? 75;
     if($('#wat-min')) $('#wat-min').value = bp.watMin ?? 60;
     if($('#wat-clim')) $('#wat-clim').value = String(bp.watClim ?? '0');
+    /* v25: i campi unificati includono anche il planner dieta */
+    if($('#d-sex')) $('#d-sex').value = bp.sex || 'm';
+    if($('#d-age')) $('#d-age').value = bp.age ?? 28;
+    if($('#d-w'))   $('#d-w').value   = bp.w ?? 75;
+    if($('#d-h'))   $('#d-h').value   = bp.h ?? 178;
     if($('#crd-age')) $('#crd-age').value = bp.age ?? 28;
     if($('#crd-steps')) $('#crd-steps').value = bp.crdSteps ?? 7000;
     if($('#crd-goal')) $('#crd-goal').value = bp.crdGoal || 'definizione';
@@ -1187,6 +1212,20 @@ function svgLine(vals,labels,col){
     (i===pts.length-1?`<text x="${p[0].toFixed(1)}" y="${(p[1]-12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="var(--ink)">${vals[vals.length-1]}</text>`:'')).join('');
   return `<svg viewBox="0 0 ${w} ${h}" role="img" preserveAspectRatio="xMidYMid meet"><path d="${area}" fill="${col||'var(--pri)'}" opacity="0.10"></path><path d="${path}" fill="none" stroke="${col||'var(--pri)'}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>${dots}</svg>`;
 }
+/* v25 — OGGI TOCCA: in dashboard si vede subito quale sessione cade oggi
+   (i giorni della scheda hanno la settimana assegnata in modo logico). */
+function todayWorkoutHtml(){
+  const P=PLAN();
+  if(!P||!P.length||coachView)return '';
+  const wds=planWeekdays(P.length);
+  const today=(new Date().getDay()+6)%7; /* 0=Lun */
+  const idx=wds.indexOf(today);
+  if(idx>-1&&P[idx])return `<div class="dash-goal" style="border-color:var(--acc)"><div><h4>🗓️ Oggi (${WEEKDAY_FULL[today]}) tocca: <span style="color:var(--pri)">${esc(P[idx].n)}</span></h4><p class="mu" style="font-size:12px;margin:4px 0 0">${P[idx].x.length} esercizi programmati • apri la scheda e spunta le serie: mascotte e sfida volume crescono con te.</p></div><div class="chips"><button class="chip" data-goto-scheda>Vai alla scheda</button></div></div>`;
+  const nextIdx=wds.findIndex(w=>w>today);
+  const nextDay=nextIdx>-1?wds[nextIdx]:wds[0];
+  const nd=nextIdx>-1?nextIdx:0;
+  return `<div class="dash-goal"><div><h4>🗓️ Oggi (${WEEKDAY_FULL[today]}) = riposo</h4><p class="mu" style="font-size:12px;margin:4px 0 0">Prossima sessione: <b>${esc(P[nd]?P[nd].n:'')}</b> (${WEEKDAY_FULL[nextDay]||''}). Il recupero è parte dell'allenamento.</p></div></div>`;
+}
 function renderDash(){
   const wrap=$('#dash-wrap'); if(!wrap)return;
   /* v17d: avviso scadenza PRO */
@@ -1240,6 +1279,7 @@ function renderDash(){
       <div class="chips">${[2,3,4,5,6].map(n=>chip(`data-wgoal="${n}"`,n+'x/sett',st.wGoal==n)).join('')}</div>
     </div>
     <div class="dash-grid" style="margin-top:12px">${renderPet()}${renderVolChallenge()}</div>
+    ${mountPetBubble()}${todayWorkoutHtml()}
     ${(()=>{ /* v17d: tendenza 30 gg + obiettivo peso misurabile */
       const now=Date.now(),cut=now-30*86400000,cut2=now-60*86400000;
       const v30=(st.history||[]).filter(h=>h.ts&&h.ts>=cut).reduce((a,h)=>a+(+h.vol||0),0);
@@ -1655,13 +1695,14 @@ function plan(){
     ${!coachView?planInfoHTML(P):''}
     ${!coachView?schedaSwitcherHTML():''}
     <div class="tabs-bar">
-      ${P.map((p,i)=>`<button class="tab${i==DAY()?' on':''}" data-day="${i}">${p.n} <span style="opacity:.65;font-size:13px">(${p.x.length})</span></button>`).join('')}
+      ${P.map((p,i)=>{const wd=planWeekdays(P.length)[i];const wdTxt=wd!==undefined?` <span style="opacity:.65;font-size:11.5px">• ${CAL_DOW[wd]}</span>`:'';return `<button class="tab${i==DAY()?' on':''}" data-day="${i}">${esc(p.n)}${wdTxt} <span style="opacity:.65;font-size:13px">(${p.x.length})</span></button>`;}).join('')}
       <button class="tab tab-add" data-newday>+ Giorno</button>
     </div>
 
     <div class="day-head">
       <div class="day-title">
         <input type="text" value="${esc(d.n)}" data-rename="${DAY()}" aria-label="Nome giorno" title="Clicca per rinominare il giorno">
+        ${(()=>{const wd=planWeekdays(P.length)[DAY()];if(wd===undefined)return '';const oggi=wd===((new Date().getDay()+6)%7);return `<span class="tg" style="margin:0;${oggi?'background:var(--acc);color:#12182B;font-weight:800':''}" title="Giorno della settimana assegnato automaticamente in base al numero di sessioni">📅 ${WEEKDAY_FULL[wd]}${oggi?' • OGGI':''}</span>`;})()}
         <span class="mu">${doneCount}/${d.x.length} completati</span>
       </div>
       <div class="day-actions">
@@ -1956,6 +1997,40 @@ function openModal(i){
    ============================================================================ */
 
 // 1. Calcolo Calorico & Macro
+/* v25 — CAMPI UNIFICATI: peso, età, altezza e sesso compaiono in PIÙ sezioni
+   (calcolatore calorie Sez.4, acqua Sez.5, planner dieta). Sono UNA SOLA fonte
+   di verità: modifichi il valore in qualunque sezione → si aggiorna ovunque,
+   si salva sul profilo e ricalcola calorie/acqua/dieta. La pesata registrata
+   nell'Area Personale aggiorna gli stessi campi. */
+const BODY_FIELD_IDS={w:['cal-w','wat-w','d-w'],age:['cal-age','d-age'],h:['cal-h','d-h'],sex:['cal-sex','d-sex']};
+function setBodyField(field,val,skipId){
+  (BODY_FIELD_IDS[field]||[]).forEach(id=>{
+    const el=$('#'+id);
+    if(el&&id!==skipId)el.value=val;
+  });
+  const stored=field==='sex'?val:(+val||0);
+  if(currentUser){
+    st.bodyProfile=Object.assign(st.bodyProfile||defaultState().bodyProfile,{[field]:stored});
+    DIET_STATE[field]=stored;
+    st.dietPrefs=Object.assign(st.dietPrefs||{...DIET_STATE},{[field]:stored});
+  }
+  try{calcCalories();}catch(e){}
+  try{calcWater();}catch(e){}
+  try{computeDietCalories();}catch(e){}
+  try{persistPersonalDietPrefs();}catch(e){}
+  save();
+  /* i grammi delle ricette dipendono dai macro → aggiorna il piano aperto */
+  if(field==='w'&&st.dietPlan&&Array.isArray(st.dietPlan.meals)&&st.dietPlan.meals.length){
+    try{renderDietPlan(st.dietPlan.meals);}catch(e){}
+  }
+}
+function bindBodyFields(){
+  Object.entries(BODY_FIELD_IDS).forEach(([field,ids])=>ids.forEach(id=>{
+    $('#'+id)?.addEventListener('input',ev=>setBodyField(field,ev.target.value,id));
+  }));
+}
+bindBodyFields();
+
 function calcCalories(){
   const sex=$('#cal-sex').value;
   const age=Math.max(14,Math.min(95,+$('#cal-age').value||28));
@@ -2581,7 +2656,27 @@ document.addEventListener('click',ev=>{
   else if(g('#alt-btn')){renderAlternatives(swapCtx?swapCtx.oldIdx:(()=>{const h2=document.querySelector('#dc h2');return EX.findIndex(e=>h2&&e.n===h2.textContent);})())}
   else if(x=g('[data-swap]')){if(swapCtx)swapEx(swapCtx.day,swapCtx.row,+x.dataset.swap);else toast('Apri prima la scheda per sostituire')}
   else if(x=g('[data-addd-x]')){const d=$('#ds')?$('#ds').value:0;addEx(+x.dataset.adddX,d);$('#dlg').close()}
-  else if(g('[data-pet-check]')){petTickManual();renderDash();toast('✅ Check-in registrato: la mascotte ringrazia!')}
+  else if(g('[data-pet-check]')){petTickManual();renderDash();toast('✅ Cura registrata: '+((st.pet&&st.pet.nome)||'il tuo animale')+' ringrazia!')}
+  /* v25: pannello mascotte dalla card dashboard (il pallino laterale ha il
+     suo listener dedicato montato in mountPetBubble) */
+  else if(g('[data-pet-open]')){openPetDialog();}
+  else if(x=g('[data-pet-adopt]')){
+    const k=+x.dataset.petAdopt,sp=PET_SPECIE[k];
+    if(!sp)return;
+    st.pet={specie:k,idx:k,nome:sp.n,e:sp.e,dog:!!sp.dog,gone:false,goneSince:'',freshFrom:todayStr(),bestStreak:0,sbloccati:1};
+    save();renderPetBubble();
+    if(typeof renderDash==='function'&&$('#dash-wrap'))renderDash();
+    openPetDialog();
+    toast('🎉 '+sp.e+' '+sp.n+' si è unito a te: prenditi cura di lui/lei ogni giorno!');
+    track('pet','adottato '+sp.n);
+  }
+  else if(g('[data-pet-care]')){petTickManual();renderDash();openPetDialog();}
+  else if(g('[data-pet-rename]')){
+    const p=petNormalize();if(!p)return;
+    const nn=prompt('Come si chiama il tuo animale?',p.nome||'');
+    if(nn&&nn.trim()){p.nome=nn.trim().slice(0,24);save();renderPetBubble();openPetDialog();toast('✏️ Ora si chiama '+p.nome);}
+  }
+  else if(g('[data-goto-scheda]')){$('#scheda').scrollIntoView({behavior:'smooth'});}
   else if(g('#vol-goal-save')){const v=+$('#vol-goal').value;if(v>=1000){st.volGoal=v;save();renderDash();toast('🎯 Obiettivo volume salvato: '+v.toLocaleString('it-IT')+' kg/settimana')}else toast('Obiettivo minimo: 1.000 kg')}
   else if(x=g('[data-close]')||ev.target.id=='dlg'){
     /* v17 fix: chiude il DIALOG in cui si trova il pulsante (sub-dlg, notif-dlg, dlg) */
@@ -2632,7 +2727,7 @@ document.addEventListener('click',ev=>{
     if(st.history.length>50) st.history.pop();
     cur.x.forEach(r=>r.done=false);
     sessionClear(); /* v24: allenamento salvato → sessione completata */
-    petRedeemCheck(); /* v24: il giorno di allenamento conta per la mascotte */
+    petCareCheck(); /* v25: il giorno di allenamento conta come cura (e valuta fuga/ritorno) */
     track('completamento',cur.n+' • '+sets+' serie • '+vol+' kg');
     save(); plan(); toast('🏆 Allenamento salvato!' + (newPR?` ${newPR} nuovo/i record massimali registrati 🎉`:' Ottimo lavoro.'));
   }
@@ -2640,7 +2735,7 @@ document.addEventListener('click',ev=>{
   else if(x=g('[data-act]')){
     const a=PLAN()[DAY()].x,k=+x.dataset.r,m=x.dataset.act;
     if(m=='del'){if(!coachView)track('schedaMod','rimosso '+((EX[a[k]]||{}).n||''));a.splice(k,1);}
-    else if(m=='chk'){a[k].done=!a[k].done;markSessionActive();petRedeemCheck();}
+    else if(m=='chk'){a[k].done=!a[k].done;markSessionActive();petCareCheck();}
     else if(m=='ss')a[k].ss=!a[k].ss;
     else if(m=='setsplus'||m=='setsminus'){
       a[k].s=Math.min(12,Math.max(1,(+a[k].s||3)+(m=='setsplus'?1:-1)));
@@ -3393,10 +3488,10 @@ $('#w-add-btn').addEventListener('click', () => {
   $('#w-bf').value = '';
   if(currentUser){
     st.bodyProfile = Object.assign(st.bodyProfile || {}, { w: entry.w });
+    /* v25: campo unificato — aggiorna peso in calorie/acqua/dieta, salva e
+       ricalcola tutto con una sola chiamata */
+    setBodyField('w', entry.w);
     DIET_STATE.w = entry.w;
-    if($('#d-w')) $('#d-w').value = entry.w;
-    if($('#cal-w')) $('#cal-w').value = entry.w;
-    if($('#wat-w')) $('#wat-w').value = entry.w;
     st.dietPrefs = Object.assign(st.dietPrefs || { ...DIET_STATE }, { w: entry.w });
     calcCalories();
     calcWater();
@@ -3533,6 +3628,8 @@ function currentPayload(){
     linkCode:st.linkCode||'', clients:Array.isArray(st.clients)?st.clients:[],
     proRequests:Array.isArray(st.proRequests)?st.proRequests:[], proAudit:Array.isArray(st.proAudit)?st.proAudit:[],
     audioFx:st.audioFx!==false,
+    /* v25: mascotte + cura + obiettivo volume (prima non persistevano!) */
+    pet:st.pet||null, petCheck:st.petCheck||{}, volGoal:+st.volGoal||12000,
     bodyProfile:st.bodyProfile||defaultState().bodyProfile
   };
 }
@@ -4019,6 +4116,112 @@ function pickBestMeal(dbKey, excludeNames){
   return pool[0];
 }
 
+/* v25 — RICETTE CON GRAMMI INTEGRATE NELLA DIETA:
+   il convertitore macro→grammi (matrice FOODS100 per-100g) non è più solo un
+   tool a parte: ogni pasto del piano mostra GIÀ gli ingredienti pesati in
+   grammi per raggiungere i macro di quel pasto. Parole chiave italiane →
+   alimento della matrice + categoria (P proteico, C carboidrati, F grassi,
+   V verdura/frutta a porzione fissa). Tutto self-hosted, niente API. */
+const ING_MAP=[
+  [/petto di pollo|pollo grigliato|pollo a straccetti|bocconcini di pollo|fettine di petto|straccetti di pollo|pollo al curry|pollo alla piastra|pollo\b/,{f:0,cat:'P'}],
+  [/tacchino|macinato di tacchino/,{f:1,cat:'P'}],
+  [/manzo|controfiletto|hamburger di manzo|macinato magro di manzo|filetto di manzo|tagliata/,{f:2,cat:'P'}],
+  [/salmone/,{f:3,cat:'P'}],
+  [/tonno/,{f:4,cat:'P'}],
+  [/gamberi|gamberoni/,{f:51,cat:'P'}],
+  [/bresaola/,{f:52,cat:'P'}],
+  [/prosciutto crudo/,{f:53,cat:'P',cap:120}],
+  [/uov[ae]\b|uova sode|uovo sodo|albumi? strapazzat|uova bio|albume d.uovo|\b2 uova|\b3 uova|\b1 uovo/,{f:5,cat:'P',cap:220}],
+  [/albume/,{f:6,cat:'P',cap:300}],
+  [/ricotta/,{f:7,cat:'P'}],
+  [/mozzarella|provola|scamorza|feta|burrata/,{f:8,cat:'P',cap:150}],
+  [/parmigiano|grana padano/,{f:9,cat:'P',cap:60}],
+  [/yogurt greco|yogurt di soia|skyr/,{f:10,cat:'P',cap:400}],
+  [/whey|proteine del siero|proteine vegane|isolato proteico|proteine in polvere/,{f:13,cat:'P',cap:70}],
+  [/tofu/,{f:18,cat:'P'}],
+  [/tempeh/,{f:19,cat:'P'}],
+  [/seitan/,{f:20,cat:'P'}],
+  [/lenticchie/,{f:15,cat:'C'}],
+  [/ceci|hummus/,{f:16,cat:'C'}],
+  [/fagioli|edamame|lupini/,{f:17,cat:'C'}],
+  [/patata dolci|patate dolci/,{f:26,cat:'C'}],
+  [/patate/,{f:25,cat:'C'}],
+  [/riso/,{f:22,cat:'C'}],
+  [/pasta|sfoglie|lasagne/,{f:24,cat:'C'}],
+  [/avena|farina d.avena|fiocchi d.avena|porridge|muesli|granola/,{f:27,cat:'C'}],
+  [/pane|brioche|crostini|gallette di riso|toast/,{f:28,cat:'C'}],
+  [/farro/,{f:29,cat:'C'}],
+  [/quinoa|cous cous|grano saraceno|polenta/,{f:30,cat:'C'}],
+  [/latte\b|bevanda di soia/,{f:12,cat:'C',cap:400}],
+  [/banana/,{f:31,cat:'V',fix:120}],
+  [/mela|kiwi|mango|fragole|lamponi|frutti rossi|frutta fresca|ananas|pere\b/,{f:32,cat:'V',fix:130}],
+  [/broccoli|fagiolini|asparagi|cavolfiore/,{f:35,cat:'V',fix:150}],
+  [/spinaci|misticanza|insalata|lattuga|rucola/,{f:36,cat:'V',fix:80}],
+  [/zucchine/,{f:37,cat:'V',fix:150}],
+  [/pomodori|pomodorini|passata|datterini|melanzane/,{f:38,cat:'V',fix:120}],
+  [/carote|finocchi/,{f:39,cat:'V',fix:100}],
+  [/olio (ev|evo|extravergine|d.oliva)/,{f:40,cat:'F',cap:25}],
+  [/burro d.arachidi|crema di arachidi|crema di anacardi|crema di mandorle|crema pura di pistacchio|tahina/,{f:41,cat:'F',cap:45}],
+  [/mandorle/,{f:42,cat:'F',cap:40}],
+  [/noci|pecan|macadamia|anacardi|semi di zucca|semi di chia|semi di lino|pinoli|semi di sesamo/,{f:43,cat:'F',cap:40}],
+  [/avocado/,{f:46,cat:'F',cap:130}],
+  [/miele/,{f:47,cat:'F',cap:20}],
+  [/cioccolato fondente|cacao amaro/,{f:48,cat:'F',cap:30}]
+];
+/* calcola i grammi per ingrediente per raggiungere i macro del pasto:
+   - proteici: la fonte principale copre ~85% delle proteine del pasto,
+     la seconda il resto (grammi = target / densità per-100g, con tetto realista);
+   - carboidrati: la fonte C copre i carboidrati del pasto;
+   - grassi: i grassi GIÀ portati da P e C vengono sottratti, il resto va
+     alla fonte F (olio, frutta secca...);
+   - verdura/frutta: porzione fissa (contributo macro trascurabile). */
+function dietRecipeGrams(base,mealP,mealC,mealF){
+  const text=String(base||'').toLowerCase();
+  const hits=[];
+  ING_MAP.forEach(pair=>{
+    if(pair[0].test(text)&&!hits.some(h=>h.f===pair[1].f))hits.push(pair[1]);
+  });
+  const items=[];let usedF=0;
+  const cats=c=>hits.filter(h=>h.cat===c);
+  cats('P').forEach((h,i)=>{
+    if(i>1)return;
+    const f=FOODS100[h.f],per=+f[2]||0;
+    if(per<3)return;
+    const share=i===0?0.85:0.15;
+    let g=(mealP*share)/(per/100);
+    if(h.cap)g=Math.min(g,h.cap);
+    g=Math.max(10,Math.round(g/5)*5);
+    items.push({n:f[0],g,cat:'P'});
+    usedF+=(+f[4]||0)*g/100;
+  });
+  cats('C').forEach((h,i)=>{
+    if(i>0)return;
+    const f=FOODS100[h.f],per=+f[3]||0;
+    if(per<3)return;
+    let g=mealC/(per/100);
+    if(h.cap)g=Math.min(g,h.cap);
+    g=Math.max(10,Math.round(g/5)*5);
+    items.push({n:f[0],g,cat:'C'});
+    usedF+=(+f[4]||0)*g/100;
+  });
+  cats('F').forEach((h,i)=>{
+    if(i>0)return;
+    const f=FOODS100[h.f],per=+f[4]||0;
+    if(per<5)return;
+    const rest=Math.max(0,mealF-usedF);
+    if(rest<4)return;
+    let g=rest/(per/100);
+    if(h.cap)g=Math.min(g,h.cap);
+    g=Math.max(5,Math.round(g/5)*5);
+    items.push({n:f[0],g,cat:'F'});
+  });
+  cats('V').forEach(h=>{
+    const f=FOODS100[h.f];
+    items.push({n:f[0],g:h.fix||120,cat:'V'});
+  });
+  return items;
+}
+
 function renderDietPlan(savedPlan, sourceBadge){
   const cal = computeDietCalories();
   const out = $('#diet-output');
@@ -4050,6 +4253,8 @@ function renderDietPlan(savedPlan, sourceBadge){
     const mealC = Math.round(cal.carb * m.pct);
     const mealF = Math.round(cal.fat * m.pct);
     const dish = m.dish;
+    /* v25: ricetta già PESATA — grammi calcolati dai macro del pasto */
+    const ric = dish ? dietRecipeGrams(dish.base, mealP, mealC, mealF) : [];
 
     return `
       <div class="it" style="grid-template-columns:1fr;gap:8px;padding:16px">
@@ -4058,8 +4263,18 @@ function renderDietPlan(savedPlan, sourceBadge){
           <span class="mu" style="font-size:12px">P: <b>${mealP}g</b> • C: <b>${mealC}g</b> • G: <b>${mealF}g</b></span>
         </div>
         <div style="font-weight:700;font-size:16px">${esc(dish.name)}</div>
-        <div class="mu" style="font-size:13px"><b>Ingredienti:</b> ${esc(dish.base)}</div>
-        ${dish.prep ? `<div class="mu" style="font-size:12px;color:var(--ink)"><b>Preparazione:</b> ${esc(dish.prep)}</div>` : ''}
+        ${ric.length?`<div class="recipe-grams">
+          <b style="font-size:12.5px">🧾 Ricetta già pesata (grammi calcolati sui macro del pasto)</b>
+          <div style="margin-top:4px;display:grid;gap:2px">
+            ${ric.map(i=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><span>${esc(i.n)}</span><b style="white-space:nowrap">${i.g} g</b></div>`).join('')}
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mu)"><span>Verdure extra, aromi e spezie</span><b style="white-space:nowrap">q.b.</b></div>
+          </div>
+          <div class="mu" style="font-size:11px;margin-top:6px">Grammi stimati con la matrice nutrizionale per-100g interna (target pasto: P ${mealP} • C ${mealC} • G ${mealF}). Sono un punto di partenza: tarali sul gusto e sulla fame.</div>
+        </div>`:''}
+        <details class="base-details"><summary class="mu" style="cursor:pointer;font-size:12px">Ingredienti e preparazione originali</summary>
+          <div class="mu" style="font-size:12.5px;margin-top:6px"><b>Ingredienti:</b> ${esc(dish.base)}</div>
+          ${dish.prep ? `<div class="mu" style="font-size:12px;color:var(--ink);margin-top:4px"><b>Preparazione:</b> ${esc(dish.prep)}</div>` : ''}
+        </details>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
           <span class="tg" style="font-size:11px;margin:0">${typeLabels[DIET_STATE.type] || 'Bilanciata'}</span>
           <span class="tg" style="font-size:11px;margin:0">${timeLabels[dish.time] || timeLabels[DIET_STATE.time]}</span>
@@ -4289,13 +4504,13 @@ bindDietChips('diet-snacks-chips', 'snacksCount', 'dsnacks', true);
 bindDietChips('diet-time-chips',   'time',        'dtime',   false);
 bindDietChips('diet-budget-chips', 'budget',      'dbudget', false);
 
-['#d-sex','#d-age','#d-w','#d-h','#d-act','#d-alt-notes'].forEach(sel => {
+/* v25: i campi d-sex/d-age/d-w/d-h/d-act sono già gestiti dai CAMPI UNIFICATI
+   (bindBodyFields, due vie con Sezione 4 e Sezione 5): qui resta solo il campo
+   note per le diete alternative. */
+['#d-alt-notes'].forEach(sel => {
   $(sel)?.addEventListener('input', () => {
     computeDietCalories();
     persistPersonalDietPrefs();
-    if(sel !== '#d-alt-notes' && st.dietPlan && Array.isArray(st.dietPlan.meals)){
-      renderDietPlan(st.dietPlan.meals);
-    }
   });
 });
 
@@ -4666,7 +4881,7 @@ function computeWeekReport(){
   const prev=(st.history||[]).filter(h=>h.ts&&h.ts>=prevStart&&h.ts<weekStart);
   const weight=(st.weights||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0];
   /* v24: sfida volume settimanale + aderenza mascotte (visibili al coach) */
-  petEnsure();
+  petNormalize();
   return {at:new Date().toISOString(),sessions:week.length,volume:week.reduce((a,h)=>a+(+h.vol||0),0),prevSessions:prev.length,prevVolume:prev.reduce((a,h)=>a+(+h.vol||0),0),weight:weight?weight.w:null,weightDate:weight?weight.date:null,weeklyVol:weekVol(),volGoal:+st.volGoal||12000,petStreak:petStreak(),petNome:(st.pet&&st.pet.nome)||''};
 }
 
@@ -4794,59 +5009,44 @@ function renderRoleBanner(){
 }
 
 /* ---- ALLENATO: codice identificativo, richieste push, consensi ---- */
-/* v23: DIAGNOSTICA REGOLE eseguita DENTRO l'app. Prova su un documento
-   temporaneo le stesse scritture della conferma collegamento (create →
-   update → delete). Se una delle tre è negata, le regole pubblicate nella
-   Console NON sono aggiornate: l'app lo dice con il rimedio esatto. */
-async function diagLinkRules(){
-  if(!(window.FormaCloud&&window.FormaCloud.available()&&currentUid))return {ok:false,off:true};
-  const id='diag-'+currentUid;
-  const steps={create:false,update:false,delete:false,err:''};
+/* v25: la CONFERMA del collegamento è a prova di errore. La vecchia
+   "diagnostica regole" è STATA RIMOSSA perché ingannevole: testava un
+   documento dove coach = atleta = se stesso (passava sempre verde anche
+   con regole vecchie/rotte) mentre la conferma vera falliva. Causa reale
+   dei blocchi: se il documento links/{id} NON esiste più sul cloud
+   (richiesta ritirata dal coach, pulizia, o sincronizzazione locale
+   vecchia), l'update di merge diventa una CREAZIONE senza i campi
+   coach/athlete → le regole la negano → permission-denied.
+   Nuovo flusso:
+   1) update normale del documento (caso sano);
+   2) se fallisce, RICREAZIONE del documento COMPLETO con coach/athlete/
+      users/consenso: l'atleta è tra i partecipanti (users[]) quindi le
+      regole lo permettono — funziona anche se il documento non esiste;
+   3) solo se anche la ricreazione è negata: messaggio breve con il
+      rimedio (pubblicare le regole aggiornate in Console). */
+async function confirmLinkRequest(id,cons){
+  const l=(st.clients||[]).find(x=>x.id===id)||{};
+  const patch={status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false};
   try{
-    await window.FormaCloud.createLink(id,{coach:currentUid,athlete:currentUid,users:[currentUid],status:'diag',requestedBy:'diagnostica',createdAt:new Date().toISOString()});
-    steps.create=true;
-    await window.FormaCloud.saveLink(id,{status:'diag-ok',confirmedAt:new Date().toISOString()});
-    steps.update=true;
-    await window.FormaCloud.deleteLink(id);
-    steps.delete=true;
-  }catch(e){ steps.err=String(e.code||e.message||e); try{await window.FormaCloud.deleteLink(id);}catch(e2){} }
-  steps.ok=steps.create&&steps.update&&steps.delete;
-  return steps;
-}
-function showLinkDiag(d){
-  const dc=$('#dc');
-  const row=(ok,t)=>`<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--ln);padding:6px 0"><span>${t}</span><b style="color:${ok?'var(--ok)':'var(--hl)'}">${ok?'✅ permessa':'⛔ NEGATA'}</b></div>`;
-  let inner='';
-  if(d.off){
-    inner='<p class="mu">Cloud non attivo o account non collegato: la diagnostica richiede l\'accesso.</p>';
-  }else{
-    const rows=`<div class="pi-card" style="margin-top:10px">
-      ${row(d.create,'Creare un documento di collegamento')}
-      ${row(d.update,'Aggiornarlo (la scrittura di «Confermo il collegamento»)')}
-      ${row(d.delete,'Cancellarlo (revoca/pulizia)')}
-    </div>`;
-    const verdict=d.ok
-      ?'<p style="margin-top:10px"><b style="color:var(--ok)">✅ Le regole sono a posto.</b> Se la conferma aveva dato errore era un problema temporaneo: riprova ora il pulsante «Confermo il collegamento».</p>'
-      :`<div class="pi-card" style="margin-top:10px;border-color:var(--hl)">
-        <b style="color:var(--hl)">⛔ Le regole pubblicate nella Console NON sono aggiornate.</b><br>
-        <span class="mu">Errore tecnico: ${esc(d.err||'permission-denied')}</span><br><br>
-        <b>Rimedio (2 minuti, una volta sola):</b>
-        <ol style="line-height:1.7;margin:8px 0 0;padding-left:20px">
-          <li>Apri <b>Console Firebase</b> → <b>Firestore Database</b> → scheda <b>Rules</b></li>
-          <li><b>Cancella tutto</b> quello che c'è nell'editor</li>
-          <li>Incolla TUTTO il contenuto del file <b>firestore.rules</b> (v21) del pacchetto</li>
-          <li>Premi <b>Pubblica</b> e attendi il salvataggio</li>
-          <li>Torna qui e ripremi <b>«Confermo il collegamento»</b></li>
-        </ol>
-        <p class="mu" style="margin-top:8px">Come verificare di aver pubblicato la versione giusta: in cima all'editor delle regole, alla riga 2, deve leggersi <b>«FORMA 400 (v21)»</b>.</p>
-      </div>`;
-    inner='<p class="mu" style="margin:6px 0 0">Risultato del test eseguito ADESSO dal tuo account sulle regole pubblicate in Console:</p>'+rows+verdict;
+    await window.FormaCloud.saveLink(id,patch);
+    return true;
+  }catch(e1){
+    const doc={
+      coach:l.coach||'',coachName:l.coachName||'',
+      athlete:l.athlete||currentUid||'',athleteName:l.athleteName||currentUser||'',
+      users:[l.coach,currentUid].filter(Boolean),
+      requestedBy:l.requestedBy||'coach',createdAt:l.createdAt||new Date().toISOString(),
+      status:'active',confirmedAt:patch.confirmedAt,consenso:cons,schedaApplied:false
+    };
+    try{
+      await window.FormaCloud.createLink(id,doc);
+      console.warn('[FORMA] conferma: documento ricreato (update negato)',e1);
+      return true;
+    }catch(e2){
+      console.warn('[FORMA] conferma collegamento fallita:',e1,e2);
+      return false;
+    }
   }
-  dc.innerHTML=`<button class="x" data-close aria-label="Chiudi">✕</button>
-    <h2 style="padding-right:40px">🔍 Diagnostica regole Firestore</h2>
-    ${inner}
-    <div style="margin-top:12px"><button class="btn" data-close style="width:100%;justify-content:center">Ho capito</button></div>`;
-  $('#dlg').showModal();
 }
 function genLinkCode(){
   const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -4879,7 +5079,7 @@ function renderLinkBox(){
   const pending=links.filter(l=>l.status==='pending'&&l.athlete===currentUid);
   const active=links.filter(l=>l.status==='active'&&l.athlete===currentUid);
   body.innerHTML=`
-    <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button><button class="chip" id="link-diag-btn" style="font-size:12px;color:var(--pri)" title="Prova dal vivo le regole Firestore: ti dice subito se la Console è aggiornata">🔍 Verifica regole</button></div>
+    <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button></div>
     ${pending.map(l=>`
       <div class="link-req">
         <div>🔔 <b>${esc(l.coachName||'Un coach')}</b> ha chiesto di collegarsi al tuo profilo come allenatore.</div>
@@ -5197,16 +5397,65 @@ function resumeSessionHint(){
   }catch(e){}
 }
 
-/* ---- 1) MASCOTTE + PROTOCOLLO DI REDEZIONE ----
-   La mascotte tiene l'ADERENZA (è il tamagotchi del piano, riletto come
-   protocollo di recupero):
-   - attività minima giornaliera = 1 allenamento salvato OPPURE il check-in onesto
-   - giorni senza attività: felice (0), affamata (1), triste (2-4), andata via (5+)
-   - REDEZIONE: 5 giorni DI FILA di attività minima sbloccano una nuova mascotte
-     (ogni 5 giorni di streak extra si sblocca la successiva della collezione). */
+/* ---- 1) MASCOTTE v25 + PALLINO LATERALE INTERATTIVO ----
+   Regole (richieste dall'utente):
+   - l'animale NON è generico: si SCEGLIE la specie, si dà il nome e si cura
+     OGNI giorno (1 allenamento salvato oppure check-in onesto);
+   - il CANE scappa dopo 2 allenamenti programmati saltati DI FILA
+     (i giorni reali della settimana assegnati alla scheda);
+   - le altre specie scappano dopo PET_ESCAPE_DAYS giorni senza cure;
+   - chi scappa torna SOLO dopo uno streak di cura di 2 settimane
+     (PET_RETURN_STREAK = 14 giorni di fila). */
+
+/* v25 — GIORNI DELLA SETTIMANA LOGICI: ogni giorno della scheda ottiene un
+   giorno reale della settimana in base al numero di sessioni (canonico per
+   frequenza: 3x = lun/mer/ven, 4x = upper-lower lun/mar/gio/ven, ecc.). */
+const WEEKDAY_FULL=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
+function planWeekdays(n){
+  const MAP={1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5],7:[0,1,2,3,4,5,6]};
+  const k=Math.max(0,Math.min(7,+n||0));
+  return MAP[k]||[0,1,2,3,4,5,6];
+}
+/* giorni della settimana (getDay: 0=Dom) su cui cadono le sessioni della scheda */
+function scheduledJsDays(){
+  const P=PLAN();
+  if(!P||!P.length)return [];
+  return planWeekdays(P.length).map(i=>(i+1)%7); /* CAL 0=Lunedì → getDay()=1 */
+}
+/* allenamenti programmati saltati DI FILA (dal giorno precedente a oggi):
+   conta i giorni programmati passati senza nessun allenamento salvato.
+   v25: non guarda MAI oltre p.freshFrom (giorno di adozione o di ritorno
+   dalla fuga) — il passato prima del ritorno non punisce di nuovo. */
+function missedScheduledWorkouts(){
+  const sched=scheduledJsDays();
+  if(!sched.length)return 0;
+  const done={};
+  (st.history||[]).forEach(h=>{
+    if(h.ts)done[new Date(h.ts).toISOString().slice(0,10)]=1;
+    else if(h.date)done[h.date]=1;
+  });
+  const from=(st.pet&&st.pet.freshFrom)||'';
+  const day=new Date();day.setDate(day.getDate()-1);
+  let miss=0;
+  for(let i=0;i<21;i++){
+    const iso=day.toISOString().slice(0,10);
+    if(from&&iso<from)break;
+    if(sched.includes(day.getDay())){
+      if(done[iso])break;
+      miss++;
+      if(miss>=2)break;
+    }
+    day.setDate(day.getDate()-1);
+  }
+  return miss;
+}
+
 function petDates(){
   const out={};
-  (st.history||[]).forEach(h=>{if(h.ts)out[new Date(h.ts).toISOString().slice(0,10)]=1;});
+  (st.history||[]).forEach(h=>{
+    if(h.ts)out[new Date(h.ts).toISOString().slice(0,10)]=1;
+    else if(h.date)out[h.date]=1;
+  });
   Object.assign(out,st.petCheck||{});
   return out;
 }
@@ -5214,7 +5463,6 @@ function petStreak(){
   const d=petDates();
   let s=0;
   const day=new Date();
-  /* il giorno di oggi conta se c'è attività; la streak parte da oggi o ieri */
   const iso=x=>x.toISOString().slice(0,10);
   if(!d[iso(day)])day.setDate(day.getDate()-1);
   while(d[iso(day)]){s++;day.setDate(day.getDate()-1);}
@@ -5226,52 +5474,159 @@ function petDaysSince(){
   for(let i=0;i<60;i++){if(d[iso(day)])return i;day.setDate(day.getDate()-1);}
   return 60;
 }
-function petMood(){
-  const p=st.pet||{},giorni=petDaysSince();
-  if(!p.nome)return {e:'🥚',txt:'Nessuna mascotte: attivane una qui! (è gratuita, fa compagnia e ti tiene aderente)'};
-  if(giorni===0)return {e:p.e,txt:p.nome+' è IN FORMA: si allena con te oggi! 💪'};
-  if(giorni===1)return {e:p.e,txt:p.nome+' sta bene: ieri ti hai visto. Riprendi oggi! 😊'};
-  if(giorni<=2)return {e:p.e,txt:p.nome+' ha fame di allenamento: 2 giorni senza attività.'};
-  if(giorni<=4)return {e:p.e,txt:p.nome+' ti aspetta preoccupato: '+giorni+' giorni senza attività. Se arrivi a 5 si ritira…'};
-  return {e:'💨',txt:p.nome+' è ANDATO VIA! Protocollo di redenzione: '+REDEZ_GG+' giorni DI FILA di attività minima e sblocchi una nuova mascotte (perdi anche lo streak).'};
-}
-function petEnsure(){
-  if(!st.pet){st.pet={idx:0,sbloccati:1,bestStreak:0};if(!st.petCheck)st.petCheck={};}
-  if(!st.petCheck)st.petCheck={};
+/* normalizza lo stato (migra i dati vecchi senza perdere nulla) */
+function petNormalize(){
   const p=st.pet;
-  if(!p.nome){const s=PET_SPECIE[p.idx%PET_SPECIE.length];p.nome=s.n;p.e=s.e;}
+  if(!p)return null;
+  if(typeof p.specie!=='number')p.specie=((typeof p.idx==='number')?p.idx:0)%PET_SPECIE.length;
+  const s=PET_SPECIE[p.specie]||PET_SPECIE[0];
+  if(!p.e)p.e=s.e;
+  if(!p.nome)p.nome=s.n;
+  p.dog=!!(s.dog||p.dog||p.specie===2);
+  if(p.gone===undefined)p.gone=false;
+  if(!p.goneSince)p.goneSince='';
+  if(!p.freshFrom)p.freshFrom='';
+  if(p.sbloccati===undefined)p.sbloccati=1;
+  if(p.bestStreak===undefined)p.bestStreak=0;
+  return p;
 }
-function petTickManual(){
-  petEnsure();
-  st.petCheck[todayStr()]=1;
-  save();petRedeemCheck();
-}
-function petRedeemCheck(){
-  petEnsure();
-  const s=petStreak(),p=st.pet;
-  if(s>p.bestStreak)p.bestStreak=s;
-  if(s>=REDEZ_GG&&s%REDEZ_GG===0&&p.lastUnlock!==todayStr()){
-    p.idx=(p.idx+1)%PET_SPECIE.length;
-    p.sbloccati=(p.sbloccati||1)+1;
-    p.nome=PET_SPECIE[p.idx].n;p.e=PET_SPECIE[p.idx].e;
-    p.lastUnlock=todayStr();
+/* valuta la FUGA: chiamata a ogni apertura dashboard e dopo ogni cura */
+function petEvalEscape(){
+  const p=petNormalize();
+  if(!p||p.gone)return;
+  const bad=p.dog?(missedScheduledWorkouts()>=2):(petDaysSince()>=PET_ESCAPE_DAYS);
+  if(bad){
+    p.gone=true;p.goneSince=todayStr();
     save();
-    toast('🎉 REDEZIONE COMPLETATA! '+REDEZ_GG+' giorni di fila: '+p.e+' '+p.nome+' si è unito al team! ('+p.sbloccati+' mascotte sbloccate)');
-    track('pet','redenzione completata: '+p.nome);
+    toast(p.dog
+      ?'💨 '+p.nome+' è SCAPPATO/A: 2 allenamenti programmati saltati di fila. Torna dopo uno streak di cura di 2 settimane (14 giorni di fila).'
+      :'💨 '+p.nome+' è SCAPPATO/A: '+PET_ESCAPE_DAYS+' giorni senza cure. Torna dopo uno streak di cura di 2 settimane (14 giorni di fila).');
+    track('pet','scappato: '+p.nome);
   }
 }
+function petMood(){
+  const p=petNormalize();
+  if(!p)return {e:'🥚',txt:'Nessun animale ancora: apri il pallino a lato e scegli quello di cui vuoi prenderti cura!'};
+  const giorni=petDaysSince(),s=petStreak();
+  if(p.gone){
+    const manca=Math.max(0,PET_RETURN_STREAK-s);
+    return {e:'💨',txt:p.nome+' è scappato/a. Torna quando lo streak di cura arriva a '+PET_RETURN_STREAK+' giorni (2 settimane): mancano '+manca+' giorno/i di fila.'};
+  }
+  if(p.dog){
+    const miss=missedScheduledWorkouts();
+    if(miss>=1)return {e:p.e,txt:p.nome+' ha la coda bassa: '+miss+' allenamento programmato saltato di fila — al secondo SCAPPA!'};
+  }
+  if(giorni===0)return {e:p.e,txt:p.nome+' è IN FORMA: vi siete presi cura oggi! 💪'};
+  if(giorni===1)return {e:p.e,txt:p.nome+' sta bene: ieri ti ha visto. Riprendi oggi! 😊'};
+  if(giorni<=2)return {e:p.e,txt:p.nome+' aspetta cure: 2 giorni senza attività.'};
+  if(giorni<=4)return {e:p.e,txt:p.nome+' ti cerca preoccupato: '+giorni+' giorni senza cure. Al 5° giorno scappa!'};
+  return {e:p.e,txt:p.nome+' è al limite: '+giorni+' giorni senza cure!'};
+}
+/* cura giornaliera: check-in (o allenamento salvato) → aggiorna streak,
+   valuta il ritorno (redenzione 14 giorni) o la fuga */
+function petCareCheck(){
+  const p=petNormalize();
+  if(!p)return;
+  const s=petStreak();
+  if(s>p.bestStreak)p.bestStreak=s;
+  if(p.gone&&s>=PET_RETURN_STREAK){
+    p.gone=false;p.goneSince='';
+    /* il contatore degli allenamenti saltati riparte da oggi: il passato
+       prima del ritorno non fa scappare di nuovo il cane */
+    p.freshFrom=todayStr();
+    save();
+    toast('🎉 REDEZIONE COMPLETATA: '+PET_RETURN_STREAK+' giorni di cura di fila — '+p.e+' '+p.nome+' è TORNATO/A da te!');
+    track('pet','redenzione: '+p.nome+' è tornato');
+  }else petEvalEscape();
+  renderPetBubble();
+}
+function petTickManual(){
+  petNormalize();
+  st.petCheck[todayStr()]=1;
+  save();petCareCheck();
+}
+function petStatusColor(){
+  const p=petNormalize();
+  if(!p)return 'var(--mu)';
+  if(p.gone)return 'var(--hl)';
+  if(p.dog&&missedScheduledWorkouts()>=1)return 'var(--warn)';
+  const g=petDaysSince();
+  if(g===0)return 'var(--ok)';
+  if(g<=2)return 'var(--acc)';
+  return 'var(--warn)';
+}
+/* ---- PALLINO LATERALE INTERATTIVO ---- */
+function renderPetBubble(){
+  const b=document.getElementById('pet-bubble');
+  if(!b)return;
+  const m=petMood();
+  b.innerHTML='<span style="font-size:24px;line-height:1">'+m.e+'</span>';
+  b.style.borderColor=petStatusColor();
+  b.style.boxShadow='0 6px 18px rgba(0,0,0,.25), 0 0 0 3px '+petStatusColor()+'33';
+  b.title=m.txt;
+}
+function mountPetBubble(){
+  if(document.body){
+    if(!document.getElementById('pet-bubble')){
+      document.body.insertAdjacentHTML('beforeend','<button id="pet-bubble" type="button" aria-label="Mascotte FORMA — apri il pannello di cura"></button>');
+      document.getElementById('pet-bubble').addEventListener('click',openPetDialog);
+    }
+    renderPetBubble();
+  }
+  return ''; /* usato anche dentro i template della dashboard */
+}
+function openPetDialog(){
+  const p=petNormalize();
+  const dc=$('#dc');
+  const m=petMood(),s=petStreak();
+  const curedToday=st.petCheck&&st.petCheck[todayStr()];
+  let inner='';
+  if(!p){
+    inner=`<h2 style="padding-right:40px">🧸 Scegli il tuo animale</h2>
+      <p class="mu" style="margin:4px 0 10px">Non è una mascotte generica: scegli l'animale che ti accompagna, dagli un nome e prendetine cura OGNI giorno. Contano 1 allenamento salvato oppure il check-in onesto.</p>
+      <div class="pet-grid">${PET_SPECIE.map((sp,k)=>`<button class="pet-card" data-pet-adopt="${k}" title="${esc(sp.desc)}"><span style="font-size:30px;line-height:1.2">${sp.e}</span><b>${esc(sp.n)}</b><span class="mu" style="font-size:11px;min-height:44px">${esc(sp.desc)}</span></button>`).join('')}</div>
+      <p class="mu" style="font-size:11.5px;margin:10px 0 0">🐕 Il cane è il più fedele ma il più esigente: se salti 2 allenamenti DI FILA tra quelli programmati nella scheda, scappa. Le altre specie scappano dopo ${PET_ESCAPE_DAYS} giorni senza cure. Chi scappa torna SOLO dopo uno streak di cura di 2 settimane (${PET_RETURN_STREAK} giorni di fila).</p>`;
+  }else{
+    const barPct=Math.min(100,Math.round(s/PET_RETURN_STREAK*100));
+    inner=`<h2 style="padding-right:40px">${m.e} ${esc(p.nome)}${p.dog?' <span class="tg" style="margin:0;background:var(--pan);color:var(--pri)">specie esigente</span>':''}</h2>
+      <p style="margin:4px 0 8px;font-weight:600">${esc(m.txt)}</p>
+      <div class="pi-card" style="background:var(--pan);margin:8px 0">
+        <b>Stato di cura</b>
+        <div class="mu" style="font-size:12.5px;margin-top:4px">Streak di cura: <b>${s} giorno/i</b> (record ${p.bestStreak||0}) • giorni senza cure: ${p.gone?'— (scappato/a)':petDaysSince()}</div>
+        <div class="prog-bar big" style="margin-top:8px"><i style="width:${barPct}%"></i></div>
+        <div class="mu" style="font-size:11px;margin-top:4px">${p.gone?'Redenzione: arriva a '+PET_RETURN_STREAK+' giorni di streak e '+esc(p.nome)+' torna':'Prossimo traguardo: '+PET_RETURN_STREAK+' giorni di cura di fila'}</div>
+      </div>
+      <div class="chips">
+        <button class="btn" data-pet-care ${curedToday?'disabled':''}>❤️ ${curedToday?'Cura di oggi già fatta':'Prenditi cura oggi'}</button>
+        ${p.gone?'':`<button class="chip" data-pet-rename>✏️ Rinomina</button>`}
+      </div>
+      <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Regole di cura della specie</summary>
+        <p class="mu" style="font-size:12px;margin:6px 0 0">${esc(PET_SPECIE[p.specie].desc)} ${p.dog?'Contano gli ALLENAMENTI reali: le sessioni salvate con «Concludi & Salva» nei giorni programmati della scheda.':'Contano 1 allenamento salvato oppure il check-in onesto quotidiano.'} Chi scappa torna solo dopo uno streak di ${PET_RETURN_STREAK} giorni di cura di fila.</p>
+      </details>`;
+  }
+  dc.innerHTML='<button class="x" data-close aria-label="Chiudi">✕</button>'+inner+
+    '<div style="margin-top:12px"><button class="btn" data-close style="width:100%;justify-content:center">Chiudi</button></div>';
+  const dlg=$('#dlg');
+  if(dlg&&!dlg.open)dlg.showModal();
+}
+/* ---- CARD DASHBOARD ---- */
 function renderPet(){
-  petEnsure();
-  const m=petMood(),s=petStreak(),p=st.pet;
-  const prossima=REDEZ_GG-(s%REDEZ_GG||REDEZ_GG);
-  return `<div class="dash-card"><h4>🧸 Mascotte & aderenza</h4>
+  petEvalEscape();
+  const p=petNormalize();
+  const m=petMood(),s=petStreak();
+  const cured=st.petCheck&&st.petCheck[todayStr()];
+  return `<div class="dash-card"><h4>🧸 Il tuo animale & aderenza</h4>
     <div style="display:flex;align-items:center;gap:12px;margin:8px 0">
       <span style="font-size:42px;line-height:1">${m.e}</span>
       <div style="flex:1"><b style="font-size:13.5px">${esc(m.txt)}</b>
-        <div class="mu" style="font-size:12px;margin-top:3px">Streak: <b>${s} giorno/i</b> di attività minima${s>0?` — prossima mascotte tra ${prossima}`:''} • record: ${p.bestStreak||0} • sbloccate: ${p.sbloccati||1}</div></div>
+        ${p?`<div class="mu" style="font-size:12px;margin-top:3px">Streak di cura: <b>${s} giorno/i</b> • record: ${p.bestStreak||0}${p.gone?' • <b style="color:var(--hl)">redenzione: mancano '+Math.max(0,PET_RETURN_STREAK-s)+' giorni</b>':''}</div>`:''}
+      </div>
     </div>
-    <div class="chips"><button class="chip" data-pet-check ${st.petCheck&&st.petCheck[todayStr()]?'disabled':''}>✅ Check-in di oggi${st.petCheck&&st.petCheck[todayStr()]?' (fatto)':''}</button></div>
-    <p class="mu" style="font-size:11px;margin:6px 0 0">Contano come attività: 1 allenamento salvato OPPURE il check-in onesto. ${REDEZ_GG} giorni di fila = nuova mascotte.</p>
+    <div class="chips">
+      <button class="chip" data-pet-open>🧸 Apri il pallino mascotte</button>
+      ${p?`<button class="chip" data-pet-check ${cured?'disabled':''}>✅ Check-in di oggi${cured?' (fatto)':''}</button>`:''}
+    </div>
+    <p class="mu" style="font-size:11px;margin:6px 0 0">Cura giornaliera = 1 allenamento salvato oppure il check-in onesto. 🐕 Il cane scappa dopo 2 allenamenti programmati saltati di fila; le altre specie dopo ${PET_ESCAPE_DAYS} giorni. Chi scappa torna dopo 14 giorni di streak di cura.</p>
   </div>`;
 }
 
@@ -5578,23 +5933,29 @@ document.addEventListener('click',ev=>{
   else if(g('[data-coach-close]')){closeClientScheda();}
   /* Allenato */
   else if(g('#link-copy-code')){try{navigator.clipboard.writeText(st.linkCode).then(()=>toast('📋 Codice copiato: invialo al tuo allenatore!'));}catch(e){toast('Codice: '+st.linkCode);}}
-  else if(g('#link-diag-btn')){(async()=>{const b=document.getElementById('link-diag-btn');if(b){b.disabled=true;b.textContent='⏳ Verifica…';}const d=await diagLinkRules();if(b){b.disabled=false;b.textContent='🔍 Verifica regole';}showLinkDiag(d);})();}
   else if(x=g('[data-link-confirm]')){
     const id=x.dataset.linkConfirm;
     /* v20 fix: i consensi si leggono SOLO dal blocco della richiesta cliccata
-       (prima, con più richieste pending, i checkbox si mescolavano tra loro) */
+       (prima, con più richieste pending, i checkbox si mescolavano tra loro).
+       v25: niente più diagnostica — la conferma prova l'update e, se il
+       documento sul cloud manca o le regole negano l'update, RICREA il
+       documento completo (l'atleta è tra i partecipanti users[]: le regole
+       lo permettono). Solo se anche la ricreazione è negata si mostra il
+       rimedio in una riga di testo. */
     const reqBox=x.closest('.link-req');
     const cons={};(reqBox||document).querySelectorAll('[data-cons]').forEach(c=>{cons[c.dataset.cons]=c.checked;});
     if(!window.FormaCloud||!window.FormaCloud.available())return toast('Serve il cloud attivo');
-    window.FormaCloud.saveLink(id,{status:'active',confirmedAt:new Date().toISOString(),consenso:cons,schedaApplied:false})
-      .then(()=>{toast('🤝 Collegamento attivato con le autorizzazioni scelte');track('link','collegamento confermato');renderLinkBox();})
-      .catch(async e=>{
-        const c=String(e.code||e.message||e);
-        /* v23: in caso di permission-denied NON si lascia l'utente a tentativi:
-           l'app esegue la diagnostica e mostra il rimedio esatto */
-        if(/permission-denied|insufficient/i.test(c)){showLinkDiag(await diagLinkRules());}
-        else toast('⚠️ '+c.slice(0,60));
-      });
+    x.disabled=true;
+    confirmLinkRequest(id,cons).then(ok=>{
+      x.disabled=false;
+      if(ok){
+        toast('🤝 Collegamento attivato con le autorizzazioni scelte');
+        track('link','collegamento confermato');
+        renderLinkBox();
+      }else{
+        toast('⛔ Conferma negata: apri Console Firebase → Firestore → Rules, incolla il file firestore.rules del pacchetto e premi Pubblica, poi riprova.');
+      }
+    });
   }
   else if(x=g('[data-link-reject]')){
     const id=x.dataset.linkReject;
@@ -6250,3 +6611,6 @@ try {
 } catch (e) {}
 /* v24: se c'era una sessione di allenamento in corso oggi, proponi di riprenderla */
 setTimeout(resumeSessionHint, 2500);
+/* v25: pallino mascotte laterale — montato all'avvio, sempre disponibile
+   (si aggiorna poi a ogni render della dashboard e dopo ogni cura) */
+try{mountPetBubble();}catch(e){}

@@ -188,7 +188,7 @@
       <div class="calc-inputs">
         <label>Sesso<select id="cal-sex"><option value="m">Uomo</option><option value="f">Donna</option></select></label>
         <label>Età (anni)<input type="number" id="cal-age" value="28" min="14" max="90"></label>
-        <label>Peso (kg)<input type="number" id="cal-w" value="75" min="35" max="250" step="0.5"></label>
+        <label>Peso (kg)<input type="number" id="cal-w" value="75" min="35" max="250" step="0.5" title="Campo unificato: si aggiorna in acqua, dieta e con ogni pesata"></label>
         <label>Altezza (cm)<input type="number" id="cal-h" value="178" min="130" max="230"></label>
         <label style="grid-column:1/-1">Livello di attività settimanale
           <select id="cal-act">
@@ -240,7 +240,7 @@
     <p class="mu">Scopri quanti litri di acqua bere al giorno in base al tuo peso corporeo, alla durata dell'allenamento e al clima.</p>
     <div class="calc-box">
       <div class="calc-inputs">
-        <label>Peso corporeo (kg)<input type="number" id="wat-w" value="75" min="35" max="250" step="0.5"></label>
+        <label>Peso corporeo (kg)<input type="number" id="wat-w" value="75" min="35" max="250" step="0.5" title="Campo unificato: si aggiorna in calorie, dieta e con ogni pesata"></label>
         <label>Allenamento (min/giorno)<input type="number" id="wat-min" value="60" min="0" max="300" step="10"></label>
         <label style="grid-column:1/-1">Clima / Sudorazione
           <select id="wat-clim">
@@ -455,7 +455,7 @@
               <input type="number" id="d-age" value="28" min="14" max="90">
             </label>
             <label>Peso (kg)
-              <input type="number" id="d-w" value="75" min="35" max="250" step="0.5">
+              <input type="number" id="d-w" value="75" min="35" max="250" step="0.5" title="Campo unificato: si aggiorna in calorie, acqua e con ogni pesata">
             </label>
             <label>Altezza (cm)
               <input type="number" id="d-h" value="178" min="130" max="230">

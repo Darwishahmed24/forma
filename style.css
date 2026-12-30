@@ -538,3 +538,40 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
 @media (min-width:761px) and (max-width:1024px){
   .dash-grid{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ============================================================
+   v25 — MASCOTTE (pallino laterale interattivo) + ricette pesate
+   ============================================================ */
+#pet-bubble{
+  position:fixed;right:12px;top:50%;transform:translateY(-50%);
+  width:54px;height:54px;border-radius:50%;
+  background:var(--bg);border:2.5px solid var(--pri);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;z-index:150;transition:transform .15s ease;
+  box-shadow:0 6px 18px rgba(0,0,0,.25);
+}
+#pet-bubble:hover{transform:translateY(-50%) scale(1.08)}
+#pet-bubble:active{transform:translateY(-50%) scale(.95)}
+@media (max-width:760px){
+  #pet-bubble{
+    top:auto;bottom:calc(74px + env(safe-area-inset-bottom,0px));
+    transform:none;width:48px;height:48px;right:10px;
+  }
+  #pet-bubble:hover{transform:scale(1.08)}
+  #pet-bubble:active{transform:scale(.95)}
+}
+.pet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.pet-card{
+  display:grid;justify-items:center;text-align:center;gap:6px;
+  background:var(--bg);border:1px solid var(--ln);border-radius:16px;
+  padding:14px 10px;cursor:pointer;font:inherit;color:var(--ink);
+  transition:border-color .15s ease,transform .15s ease;
+}
+.pet-card:hover{border-color:var(--acc);transform:translateY(-2px)}
+.recipe-grams{
+  background:var(--pan);border:1px solid var(--ln);border-radius:14px;
+  padding:10px 12px;margin:2px 0;
+}
+.base-details summary{list-style:none}
+.base-details summary::before{content:'▸ ';}
+.base-details[open] summary::before{content:'▾ ';}

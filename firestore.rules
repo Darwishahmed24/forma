@@ -1,10 +1,20 @@
 rules_version = '2';
-// Regole di sicurezza Firestore — FORMA 400 (v21)
+// Regole di sicurezza Firestore — FORMA 400 (v25)
 // ⚠️ QUESTO FILE VA INCOLLATO IN: Console Firebase → Firestore Database →
 //    Rules → cancella tutto → incolla QUESTO contenuto → Pubblica.
 //    Il file su GitHub NON pubblica le regole: è solo una copia.
-//    Se in cima a QUESTO editor (dopo il publish) NON vedi "FORMA 400 (v21)",
+//    Se in cima a QUESTO editor (dopo il publish) NON vedi "FORMA 400 (v25)",
 //    significa che le regole pubblicate non sono aggiornate.
+// ============================================================
+// NOVITÀ v25 (conferma collegamento robusta — contenuto regole INVARIATO
+// rispetto a v21, serve solo allineare la versione indicata nei messaggi
+// dell'app):
+//   l'app non mostra più la "diagnostica regole" (testava un documento con
+//   coach = atleta = se stesso: passava verde anche con regole vecchie).
+//   La conferma ora: 1) aggiorna il documento link; 2) se il documento non
+//   esiste o l'update è negato, lo RICREA completo (l'atleta è in users[],
+//   e la regola create/update di /links lo permette). Queste regole vanno
+//   comunque pubblicate UNA volta: senza, nessuna scrittura è possibile.
 // ============================================================
 // NOVITÀ v20.1 (BUGFIX — chat PT "Missing or insufficient permissions"):
 //   la regola della chat usava request.resource.data.users ANCHE in lettura,
