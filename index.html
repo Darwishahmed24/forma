@@ -678,7 +678,7 @@
 <section id="metodo" class="fold-sec">
   <div class="w">
     <div class="fold-head">
-      <h2>12. Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
+      <h2>Il Corso Sistema METRA <span class="pro-badge">⭐ PRO</span></h2>
       <button type="button" class="fold-arrow" data-fold="metodo"
               aria-expanded="false" aria-controls="metodo-body"
               title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
@@ -706,7 +706,265 @@
     </div>
   </div>
 </section>
+<!-- SEZIONE 13: NORMATIVA PRIVACY & TRATTAMENTO DEI DATI (v26: sempre chiusa, si apre solo con la freccia a lato) -->
 
+<section id="privacy" class="fold-sec">
+
+  <div class="w">
+
+    <div class="fold-head">
+
+      <h2>Normativa Privacy &amp; Trattamento dei Dati</h2>
+
+      <button type="button" class="fold-arrow" data-fold="privacy"
+
+              aria-expanded="false" aria-controls="privacy-body"
+
+              title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
+
+    </div>
+
+    <div id="privacy-body" class="fold-body" hidden>
+
+    <p class="mu">Informativa ai sensi del Regolamento UE 2016/679 (GDPR) — versione del 29/12/2026. Questa pagina spiega, in modo semplice e completo, quali dati trattiamo, perché, per quanto tempo e quali diritti hai.</p>
+
+    <div class="cf" style="gap:18px">
+
+      <div class="pi-grid">
+
+        <div class="pi-card"><b>Titolare del trattamento:</b> Ahmed Darwish — email: <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri)">darwishsj26@gmail.com</a></div>
+
+        <div class="pi-card"><b>Servizio:</b> FORMA 400 / Sistema METRA (generatore schede, libreria esercizi, corso, coach e atleti collegati)</div>
+
+        <div class="pi-card"><b>Niente tracciamento nascosto:</b> nessuna pubblicità, nessun cookie di tracking, nessuna vendita di dati a terzi</div>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>1) Quali dati trattiamo</h4>
+
+        <div class="punti">
+
+          <ul>
+
+            <li><b>Account</b> — indirizzo email e nome utente scelto (o profilo Google): servono per creare e ritrovare il tuo spazio su ogni dispositivo.</li>
+
+            <li><b>Dati di allenamento che inserisci tu</b> — schede, esercizi, serie e carichi, pesate, misurazioni, storico sessioni, massimali (1RM), preferenze dieta, note. Restano nel tuo documento personale su Firestore.</li>
+
+            <li><b>Chat AI</b> — ogni messaggio è salvato con <b>data e ora</b>; al logout la conversazione si azzera e finisce nello storico laterale, <b>eliminato automaticamente dopo 30 giorni</b> (eliminabile anche subito con il pulsante dedicato).</li>
+
+            <li><b>Telemetria per il coach</b> — accessi, durata sessioni, azioni sul sito (esercizi aperti, schede modificate, test tentati, completamenti): viene condivisa col coach <b>SOLO per le categorie che l'allenato autorizza esplicitamente</b> al momento del collegamento, e cessa alla revoca.</li>
+
+            <li><b>Codici PRO</b> — memorizzati solo come hash; al riscatto il codice è vincolato all'account con audit log (data e account).</li>
+
+            <li><b>Codice di verifica email</b> — generato a ogni registrazione; nel tuo profilo esiste solo come hash illeggibile, e il documento di invio è riservato all'amministratore.</li>
+
+          </ul>
+
+        </div>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>2) Perché li trattiamo (finalità e base giuridica)</h4>
+
+        <div class="punti">
+
+          <ul>
+
+            <li><b>Fornire il servizio</b> che hai richiesto creando l'account: schede, progressi, corso, area personale — <i>base giuridica: esecuzione del contratto (art. 6.1.b GDPR)</i>.</li>
+
+            <li><b>Verificare l'email e consegnarti codici e comunicazioni di servizio</b> — <i>esecuzione del contratto</i>.</li>
+
+            <li><b>Monitoraggi per il coach</b> (accessi, azioni sul sito, report settimanale) — <i>consenso esplicito e revocabile (art. 6.1.a)</i>: nessun consenso, nessun dato condiviso.</li>
+
+            <li><b>Sicurezza del servizio e anti-abuso</b> (test del corso, codici monouso) — <i>legittimo interesse (art. 6.1.f)</i>.</li>
+
+          </ul>
+
+        </div>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>3) Dove vivono i dati e con chi vengono condivisi</h4>
+
+        <div class="punti">
+
+          <ul>
+
+            <li><b>Google Firebase</b> (Authentication + Firestore): credenziali e dati del tuo profilo, protetti da regole che consentono l'accesso solo al proprietario dell'account e, per i collegamenti, solo ai due partecipanti.</li>
+
+            <li><b>EmailJS</b>: usato esclusivamente per inviarti l'email col codice di verifica (indirizzo, nome utente e codice; nessun altro dato).</li>
+
+            <li><b>Google Gemini</b>: solo se attivi l'AI avanzata — le richieste partono dal tuo browser con la <i>tua</i> API key verso i server Google; il titolare non vede né archivia queste conversazioni.</li>
+
+            <li><b>Nessun altro destinatario</b>: i dati non sono ceduti né usati per pubblicità o profilazione.</li>
+
+          </ul>
+
+        </div>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>4) Per quanto tempo conserviamo i dati</h4>
+
+        <div class="punti">
+
+          <ul>
+
+            <li><b>Dati dell'account</b> — finché l'account resta attivo; l'eliminazione avviene su tua richiesta scritta al titolare (vedi Diritti).</li>
+
+            <li><b>Conversazioni AI</b> — <b>30 giorni</b> dal logout, poi eliminazione automatica.</li>
+
+            <li><b>Collegamenti coach↔atleta</b> — finché attivi; alla revoca cessano permessi e sincronizzazione dei log.</li>
+
+            <li><b>Documenti di verifica email</b> — eliminati al termine della verifica; i codici scadono dopo 15 minuti.</li>
+
+          </ul>
+
+        </div>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>5) I tuoi diritti</h4>
+
+        <p class="mu" style="margin:0 0 8px">Puoi esercitare in qualsiasi momento, scrivendo a <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri);font-weight:700">darwishsj26@gmail.com</a>:</p>
+
+        <div class="chips">
+
+          <span class="tg">👁 Accesso ai dati</span>
+
+          <span class="tg">✏️ Rettifica</span>
+
+          <span class="tg">🗑 Cancellazione (oblio)</span>
+
+          <span class="tg">📦 Portabilità</span>
+
+          <span class="tg">⏸ Limitazione</span>
+
+          <span class="tg">🚫 Opposizione</span>
+
+          <span class="tg">⚖️ Reclamo al Garante</span>
+
+        </div>
+
+        <p class="mu" style="margin:10px 0 0">La <b>portabilità</b> è già integrata nell'app: dal blocco Profilo → "Esporta profilo (.json)" scarichi tutti i tuoi dati in un file leggibile. La <b>cancellazione</b> rimuove il documento dati e l'account su richiesta. Puoi revocare in ogni momento i consensi al coach (Area Personale → Collegamento allenatore → Revoca). Per i reclami: <a href="https://www.garanteprivacy.it" target="_blank" rel="noopener" style="color:var(--pri)">Garante per la protezione dei dati personali</a>.</p>
+
+      </div>
+
+ 
+
+      <div>
+
+        <h4>6) Sicurezza, minori e aggiornamenti</h4>
+
+        <div class="punti">
+
+          <ul>
+
+            <li><b>Sicurezza</b> — autenticazione gestita da Firebase, regole Firestore per utente, codici PRO solo in forma di hash, codici di verifica mai leggibili dai client.</li>
+
+            <li><b>Minori</b> — il servizio non è rivolto a minori di 14 anni; per account di minori è richiesto il consenso dei genitori (scrivi al titolare).</li>
+
+            <li><b>Aggiornamenti</b> — eventuali modifiche a questa informativa vengono pubblicate in questa pagina con nuova data di versione; le modifiche rilevanti verranno segnalate nel sito.</li>
+
+          </ul>
+
+        </div>
+
+      </div>
+
+      <p class="fonte">📜 Informativa redatta in forma semplificata ai sensi del Regolamento UE 2016/679 (GDPR) e della normativa italiana (D. Lgs. 196/2003 e ss. mm.). Ultimo aggiornamento: 29/12/2026.</p>
+
+    </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+ 
+
+<!-- SEZIONE 14: TERMINI DI SERVIZIO (v26: sempre chiusa, si apre solo con la freccia a lato) -->
+
+<section id="termini" class="fold-sec">
+
+  <div class="w">
+
+    <div class="fold-head">
+
+      <h2>Termini di Servizio</h2>
+
+      <button type="button" class="fold-arrow" data-fold="termini"
+
+              aria-expanded="false" aria-controls="termini-body"
+
+              title="Apri o chiudi questa sezione"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button>
+
+    </div>
+
+    <div id="termini-body" class="fold-body" hidden>
+
+    <p class="mu">Condizioni d'uso di FORMA 400 / Sistema METRA — versione del 29/12/2026. Creando un account accetti queste condizioni.</p>
+
+    <div class="cf" style="gap:18px">
+
+      <div class="punti">
+
+        <ul>
+
+          <li><b>1. Servizio</b> — FORMA METRA è uno strumento educativo e di organizzazione dell'allenamento: generatore di schede basato su principi generali, libreria di esercizi, calcolatori, corso, area personale e strumenti coach/atleta.</li>
+
+          <li><b>2. Nessuna consulenza medica</b> — I contenuti non costituiscono diagnosi, terapia o parere medico. Prima di iniziare qualunque programma consulta un medico o un professionista qualificato. In caso di dolore acuto o persistente sospendi e rivolgiti a un fisioterapista/medico.</li>
+
+          <li><b>3. Responsabilità dell'utente</b> — L'esecuzione degli esercizi avviene sotto la tua esclusiva responsabilità: carichi, tecnica e progressione vanno adattati alle tue condizioni. Il titolare non risponde di infortuni derivanti da un uso improprio dello strumento.</li>
+
+          <li><b>4. Account</b> — Serve un indirizzo email valido (verificato con codice); sei responsabile della riservatezza delle tue credenziali. I dati vivono nel tuo documento personale secondo l'<a href="#privacy" style="color:var(--pri)">Informativa Privacy</a>.</li>
+
+          <li><b>5. Abbonamento e codici PRO</b> — La zona base è disponibile dopo la richiesta del piano; le funzioni PRO si sbloccano con il codice concesso dall'amministratore dopo l'attivazione dell'abbonamento (Prova gratuita 7 giorni / Start 3 mesi a 20 € / Mensile / Annuale). I codici PRO sono personali e monouso: il primo riscatto li vincola in modo permanente all'account.</li>
+
+          <li><b>6. Rinnovi</b> — I piani durano il periodo scelto (7 giorni prova / 3 mesi Start / 1 mese / 12 mesi). Al termine l'account torna a zona base finché non viene concesso o attivato un nuovo codice; i tuoi dati restano nel tuo account.</li>
+
+          <li><b>7. Uso consentito</b> — Vietato: rivendere o redistribuire i contenuti del corso, condividere i propri codici, automatizzare l'accesso, inserire dati di terze persone senza autorizzazione.</li>
+
+          <li><b>8. Coach e atleti</b> — Il coach vede SOLO le informazioni che l'atleta autorizza esplicitamente alla connessione (consensi granulari); la revoca cessa immediatamente i permessi.</li>
+
+          <li><b>9. Sospensione</b> — L'accesso può essere sospeso in caso di abuso (condivisione di codici, tentativi di elusione dei test) previo avviso via email.</li>
+
+          <li><b>10. Contatti</b> — Titolare: Ahmed Darwish — <a href="mailto:darwishsj26@gmail.com" style="color:var(--pri)">darwishsj26@gmail.com</a>. Per terminazioni, rimborsi o contestazioni: scrivi all'indirizzo aziendale.</li>
+
+        </ul>
+
+      </div>
+
+      <p class="fonte">📄 Ultimo aggiornamento: 29/12/2026 — per qualsiasi chiarimento scrivi a darwishsj26@gmail.com.</p>
+
+    </div>
+
+    </div>
+
+  </div>
+
+</section>
 
 <div id="timer-box" role="region" aria-label="Timer recupero">
   <div>
