@@ -673,26 +673,37 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
   .mn .card .add{padding:6px 10px;font-size:12px;width:100%}
   .mn .card .row{flex-direction:column;align-items:stretch;gap:6px}
   .mn .card .lv{align-self:flex-start}
-  /* ---- SCHEDA: righe-esercizio come elenco espandibile ---- */
-  .it{grid-template-columns:46px minmax(0,1fr) auto auto;grid-template-areas:"ph nm ac exp";gap:6px 10px;align-items:center;padding:10px;border-radius:14px}
-  .it .th{grid-area:ph;width:46px;aspect-ratio:1;border-radius:10px}
+  /* ---- SCHEDA (v30): esercizi a STRISCE compatte stile Hevy ----
+     riga = icona rotonda della foto + nome piccolo + riepilogo serie + ✓
+     separate da un filetto; il tocco su nome/chevron apre la scheda completa
+     come pannello (recupero, note, 1RM, griglia serie). */
+  .it{grid-template-columns:38px minmax(0,1fr) auto auto;grid-template-areas:"ph nm ac exp";gap:2px 9px;align-items:center;padding:8px 6px;border-radius:0;box-shadow:none;background:transparent;border:0;border-bottom:1px solid var(--ln)}
+  .it:last-child{border-bottom:0}
+  .it .th{grid-area:ph;width:38px;aspect-ratio:1;border-radius:50%;overflow:hidden;border:1.5px solid var(--ln)}
+  .it .th img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
   .it .nm{grid-area:nm;min-width:0}
-  .it .nm b{font-size:15px;line-height:1.25;white-space:normal}
+  .it .nm b{font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .it .nm .mu{display:none}
-  .it .nm .mob-sum{display:block;font-size:11.5px;color:var(--mu);margin-top:1px}
-  .it .ac{grid-area:ac;margin-left:0;gap:5px}
-  .it .ac button{width:36px;height:34px}
+  .it .nm .mob-sum{display:block;font-size:10.5px;color:var(--mu);margin-top:1px}
+  .it .ac{grid-area:ac;margin-left:0;gap:4px}
+  .it .ac button{width:32px;height:32px;border-radius:50%}
   .it:not(.open) .ac button:not(.chk){display:none}
   .it:not(.open) .ed,.it:not(.open) .sets-wrap{display:none!important}
-  .it .mob-exp{grid-area:exp;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--bg);border:1px solid var(--ln);color:var(--mu);cursor:pointer;font-size:15px;padding:0;transition:transform .18s ease,background .18s ease,color .18s ease}
+  .it .mob-exp{grid-area:exp;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:transparent;border:1px solid var(--ln);color:var(--mu);cursor:pointer;font-size:14px;padding:0;transition:transform .18s ease,background .18s ease,color .18s ease}
   .it .mob-exp:hover{border-color:var(--pri);color:var(--pri)}
-  .it.open{grid-template-columns:46px minmax(0,1fr);grid-template-areas:"ph nm exp" "ac ac ac" "ed ed ed" "sets sets sets";padding-bottom:14px}
+  .it.open{grid-template-columns:44px minmax(0,1fr);grid-template-areas:"ph nm exp" "ac ac ac" "ed ed ed" "sets sets sets";gap:6px 10px;padding:12px 10px 14px;margin:8px 0;background:var(--cd);border:1px solid var(--ln);border-radius:16px}
+  .it.open .th{width:44px}
+  .it.open .nm b{font-size:14.5px;white-space:normal}
   .it.open .mob-exp{background:var(--pri);color:#fff;border-color:var(--pri);transform:rotate(180deg)}
   .it.open .ac{margin-top:8px;justify-content:flex-start;flex-wrap:wrap}
-  .it.open .nm .mu{display:block;font-size:11.5px}
+  .it.open .nm .mu{display:block;font-size:11px}
   .it .ed{grid-area:ed}
   .it .sets-wrap{grid-area:sets}
-  .it.ss-linked{margin-top:0}
+  .it.ss-linked{margin-top:0;border-left:0}
+  .it.ss-linked.open{border-left:4px solid var(--acc);border-radius:16px}
+  /* esercizio completato: riga “spenta” come in Hevy */
+  .it.done:not(.open) .nm b{text-decoration:line-through;opacity:.55}
+  .it.done:not(.open) .th{opacity:.45;filter:grayscale(.6)}
   /* chat PT: più spazio ai messaggi, input sempre raggiungibile */
   .pt-chat-box{padding:10px}
   .pt-msgs{max-height:42vh}
@@ -704,8 +715,28 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
   .hist-item{padding:9px 10px;font-size:12.5px;flex-wrap:wrap}
 }
 @media (max-width:560px){
-  .it{grid-template-columns:42px minmax(0,1fr) auto auto}
-  .it .th{width:42px}
+  .it{grid-template-columns:34px minmax(0,1fr) auto auto}
+  .it .th{width:34px}
+  .it.open{grid-template-columns:40px minmax(0,1fr)}
+  .it.open .th{width:40px}
   .day-actions{grid-template-columns:1fr 1fr}
   .kpi-row{grid-template-columns:1fr 1fr}
+}
+
+/* ============================================================
+   v30 — BARRA DI SCELTA VISTA (Area privata / Condivisione)
+   Visibile SOLO ai ruoli coach e allenato, in cima al sito prima delle
+   dashboard. Vista privata = tutto il sito come un utente individuale;
+   vista condivisione = dashboard comunicativa + sezioni 1-8 + progressi
+   + normative.
+   ============================================================ */
+#mode-dash{padding:16px 0 0}
+.mode-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:12px 16px}
+.mode-bar .mode-lab{font-weight:800;font-size:14px;color:var(--pri)}
+.mode-btn{padding:8px 16px;font-size:13.5px;border-radius:999px}
+.mode-btn.on{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:800;box-shadow:0 2px 10px rgba(43,63,240,.22)}
+.mode-hint{font-size:12.5px;flex-basis:100%}
+@media (max-width:640px){
+  .mode-bar{padding:10px 12px;gap:8px}
+  .mode-btn{padding:7px 13px;font-size:12.5px;flex:1 1 auto;text-align:center}
 }
