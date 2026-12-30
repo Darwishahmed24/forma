@@ -6,7 +6,43 @@
    (entrambi caricati prima di questo file).
    Nota: script 'classico' di proposito (le funzioni devono restare globali
    per gli handler onclick generati a runtime).
-   BUILD: v27 (2026-12-30) — dieta: SOLO 2 tasti di generazione (Genera +
+   BUILD: v30 (2026-12-31) — 1) INTERFACCIA "DA INDIVIDUALE" ANCHE PER COACH
+   E ALLENATO con barra di scelta in cima: vista AREA PRIVATA (tutto il sito
+   normalmente, come un utente individuale) oppure vista CONDIVISIONE
+   (dashboard comunicativa + sezioni di lavoro 1-8 + Progressi + normative).
+   2) TRADUZIONE ITALIANA delle descrizioni degli esercizi del Free Exercise
+   DB (campo d_it generato da dizionario fitness curato: niente più esecuzioni
+   in inglese nel dettaglio esercizio; testo originale resta come fallback).
+   3) MOBILE: esercizi della scheda a STRISCE compatte stile Hevy (icona
+   rotonda della foto + nome piccolo + riepilogo, riga separata da filetto:
+   il tocco apre/chiude i dettagli).
+   4) FIX CHAT coach↔allenato "i messaggi non arrivano più": il listener ora
+   nasce SOLO DOPO che la stanza chat/{convId} esiste (prima nasceva prima,
+   le regole lo negavano e MORIVA per sempre: da lì niente più messaggi fino
+   a riaprire la sezione), si riattacca da solo fino a 3 volte dopo un errore
+   e il box chat VIVO viene PRESERVATO quando la dashboard coach o il box
+   collegamenti si ri-renderizzano (niente "Caricamento messaggi…" a ogni
+   aggiornamento, niente messaggi persi durante il rimontaggio).
+   Precedente v29: 1) SPAZIO PERSONALE visibile ANCHE al coach
+   (con e senza clienti: pesate, storico e dieta del coach stesso). 2) COACH
+   AI spostata IN FONDO alla pagina, FUORI dalla numerazione, prima di
+   Normativa Privacy e Termini di Servizio: tutte e tre SENZA numero di
+   sezione, chiuse al caricamento e apribili SOLO con la freccia a lato
+   (i link #ai-coach la aprono da sole); rinumerate Store=9, Progressi=10,
+   Corso=11. 3) PROVA GRATUITA (7 giorni) richiedibile UNA volta sola per
+   account: card disabilitata con spiegazione e sendSubRequest('prova')
+   bloccato se già richiesta/attivata — niente richieste doppie al gestore.
+   Precedente v28: FIX "ricaricamento infinito" all'invio di un
+   messaggio in chat (soprattutto nel box consensi/collegamento): la chat
+   viva non viene più rimontata a ogni snapshot dei collegamenti, markRead
+   parte solo con un messaggio nuovo dell'altra persona (valore stabile) e
+   watcher dei collegamenti + box consensi si ri-renderizzano solo se cambia
+   qualcosa di visibile. Corso METRA richiudibile con la freccia a
+   lato come le sezioni legali + look curato. MOBILE: interfaccia dedicata al
+   telefono — esercizi della scheda come elenco di righe compatte
+   apribili/chiudibili, azioni del giorno in griglia, libreria a colonne,
+   notifiche (toast) sopra il pallino mascotte; da PC tutto invariato.
+   Precedente v27: dieta: SOLO 2 tasti di generazione (Genera +
    Varietà, entrambi con Gemini), pulsante "Alternativa (Gemini)" su ogni
    pasto/spuntino, campo "Tipologia di cibo" (es. etnico egiziano) passato
    a Gemini, lista della spesa in fondo al piano; richiesta di collegamento
@@ -25,7 +61,7 @@
    "[FORMA] build"), il browser sta servendo una versione vecchia:
    ricarica con Ctrl+F5 (due volte) dopo il deploy verde su Actions.
    ============================================================ */
-console.log('[FORMA] build v27 (2026-12-30) — dieta: 2 tasti Gemini + alternativa per pasto + tipologia cibo; richiesta collegamento rimossa dopo conferma; ruolo una volta per account; interfacce coach/allenato/individuale. Regole Firestore: v25 (invariate).');
+console.log('[FORMA] build v30 (2026-12-31) — Vista Area privata / Condivisione per coach e allenato; descrizioni esercizi in italiano; esercizi mobile a strisce stile Hevy; fix chat coach↔allenato (listener robusto: stanza creata prima dell\'ascolto, riattacchi automatici, box preservato). Regole Firestore: v25 (invariate).');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -209,6 +245,10 @@ const defaultState = () => ({
   audioFx:true,
   /* v25: mascotte (specie scelta, nome, stato fuga/ritorno) + cura giornaliera */
   pet:null, petCheck:{}, volGoal:12000,
+  /* v30: vista dell'interfaccia per coach/allenato: 'privata' (tutto il sito,
+     come un utente individuale) oppure 'condivisione' (dashboard + 1-8 +
+     progressi + normative). L'utente individuale non la usa. */
+  viewMode:'privata',
   bodyProfile: { sex:'m', age:28, w:75, h:178, act:1.55, calGoal:'bulk', watMin:60, watClim:'0', crdSteps:7000, crdGoal:'definizione', rmW:60, rmR:8 }
 });
 
@@ -265,6 +305,8 @@ function loadUserState(){
       pet:(s.pet&&typeof s.pet==='object')?s.pet:null,
       petCheck:(s.petCheck&&typeof s.petCheck==='object')?s.petCheck:{},
       volGoal:+s.volGoal||12000,
+      /* v30: vista privata/condivisione (solo per coach e allenato) */
+      viewMode:(s.viewMode==='condivisione')?'condivisione':'privata',
       bodyProfile: Object.assign(defaultState().bodyProfile, s.bodyProfile || {})
     });
   }
@@ -464,7 +506,24 @@ function buildVerificationUrl(){
   return 'mailto:'+AZIENDA_EMAIL+'?subject='+encodeURIComponent('Richiesta codice di verifica — nuovo account FORMA METRA')+'&body='+encodeURIComponent(body);
 }
 /* ---- Richiesta abbonamento (mailto verso l'email aziendale) ---- */
+/* v29: la PROVA GRATUITA si può richiedere UNA SOLA VOLTA per account.
+   È "già usata" se: un codice prova è/è stato attivato (st.pro.durata resta
+   'prova' anche dopo la scadenza), la prova risulta già richiesta nello
+   storico locale (proRequests) o sul cloud (subRequests, qualunque stato:
+   in attesa/approvata/non approvata). Motivo: niente richieste doppie che
+   intasano il pannello del gestore. Start/Mensile/Annuale restano sempre
+   disponibili. */
+function provaGiaUsata(){
+  if(st.pro&&st.pro.durata==='prova')return true;
+  if((st.proRequests||[]).some(r=>r.piano==='prova'))return true;
+  if((window._cloudSubs||[]).some(s=>s.piano==='prova'))return true;
+  return false;
+}
 function sendSubRequest(piano,tipo){
+  if(piano==='prova'&&provaGiaUsata()){
+    toast('⛔ Prova gratuita già richiesta su questo account: si può richiedere UNA volta sola. Scegli l\'offerta Start o un abbonamento.');
+    return;
+  }
   const role=st.role||'individuale';
   const pl=Piani[piano]||Piani.annuale;
   window.location.href=buildSubRequestUrl(piano);
@@ -654,18 +713,26 @@ function checkVerificationCode(){
   }
 }
 /* ---- Passaggio 3: piano (Prova / Mensile / Annuale) ---- */
+/* v29: se la prova gratuita è già stata richiesta/usata su questo account la
+   card viene mostrata DISABILITATA (con la spiegazione) e non selezionabile. */
 function renderObPlans(){
   const R=ROLES[obRole||st.role||'individuale'];
   const box=$('#ob-plan-cards'); if(!box)return;
+  const prU=provaGiaUsata();
+  if(obPlan==='prova'&&prU)obPlan='annuale';
   box.innerHTML=Object.keys(Piani).map(k=>{
     const pl=Piani[k];
-    return `<button type="button" class="ob-role${obPlan===k?' on':''}" data-obplan="${k}" style="text-align:left">
-      <b>${pl.tag} ${pl.nome}</b><span style="color:var(--pri);font-weight:800">${pl.prezzo(R)}</span><span>${pl.desc}</span></button>`;
+    const dis=(k==='prova'&&prU);
+    return `<button type="button" class="ob-role${obPlan===k?' on':''}" data-obplan="${k}" style="text-align:left${dis?';opacity:.55;filter:grayscale(.35);cursor:not-allowed':''}"${dis?' disabled title="Prova gratuita già richiesta su questo account"':''}>
+      <b>${pl.tag} ${pl.nome}</b><span style="color:var(--pri);font-weight:800">${pl.prezzo(R)}</span><span>${dis?'⛔ Prova gratuita già richiesta su questo account (una volta sola): scegli l\'offerta Start o un abbonamento.':pl.desc}</span></button>`;
   }).join('');
   const head=$('#ob-plan-head');
   if(head)head.textContent='Piano per: '+roleName(obRole||st.role);
 }
-function selectObPlan(k){obPlan=k;renderObPlans();}
+function selectObPlan(k){
+  if(k==='prova'&&provaGiaUsata()){toast('⛔ Prova gratuita già richiesta su questo account: si può richiedere UNA volta sola.');return;}
+  obPlan=k;renderObPlans();
+}
 function confirmObDone(){
   /* v17 fix (12.1): chiudere l'onboarding NON lo marca come completato.
      onboarded=true SOLO dopo richiesta piano inviata (sendSubRequest) o
@@ -1533,7 +1600,7 @@ function renderCourse(){
         <b>${esc(currentUser||'Atleta')}</b>
         <span>ha completato il corso <b>Sistema METRA</b> by Ahmed Darwish</span>
         <span class="mu">${todayStr()}</span>
-        <span class="mu" style="font-size:11px">Codice verificabile: <b style="letter-spacing:.08em">${esc(st.corso.certCode||'')}</b> (verifica in basso alla sezione 12)</span>
+        <span class="mu" style="font-size:11px">Codice verificabile: <b style="letter-spacing:.08em">${esc(st.corso.certCode||'')}</b> (verifica in basso alla sezione 11)</span>
       </div>
       <button class="btn" onclick="window.print()">🖨️ Stampa / salva PDF</button>
     </div>`:'<p class="mu" style="text-align:center">Completa tutti i moduli superando i test di sbarramento per sbloccare il <b>certificato Sistema METRA</b>.</p>'}`;
@@ -1755,11 +1822,14 @@ function plan(){
             const rec=rmRec(r.i);
             const prevLinked = k>0 && d.x[k-1].ss;
             const timed=isIso(e)||/\bs\b|sec|hold/i.test(r.r||'');
+            /* v27: riepilogo compatto per la riga-elenco su telefono */
+            const mobSum=`${(+r.s||3)} serie${r.r?' × '+esc(String(r.r)):''} • rec ${r.t||60}s`;
             return `<li class="it${r.done?' done':''}${prevLinked?' ss-linked':''}">
               <div class="th ph" data-open="${e.i}" data-srow="${k}" title="Vedi esecuzione e alternative"><img loading="lazy" src="${photoOf(e)}" alt="${esc(e.n)}" onerror="this.onerror=null;this.src=FORMA_MEDIA.generic"></div>
               <div class="nm">
                 <b>${esc(e.n)}${r.ss?'<span class="ss-badge">🔗 Superset con succ.</span>':''}</b>
                 <span class="mu">${e.m.map(m=>MN[m]).slice(0,3).join(', ')}</span>
+                <span class="mob-sum">${mobSum}</span>
               </div>
               <div class="ac">
                 <button class="chk${r.done?' on':''}" data-act="chk" data-r="${k}" title="Segna come completato">✓</button>
@@ -1768,6 +1838,7 @@ function plan(){
                 <button data-act="dn" data-r="${k}" title="Sposta giù">▼</button>
                 <button data-act="del" data-r="${k}" title="Rimuovi esercizio">✕</button>
               </div>
+              <button type="button" class="mob-exp" data-exp="${k}" aria-expanded="false" aria-label="Apri o chiudi i dettagli dell'esercizio" title="Apri o chiudi i dettagli (recupero, note, serie)">▾</button>
               <div class="ed">
                 ${timed?`<label>Ripetizioni / Sec<input value="${esc(r.r)}" data-f="r" data-r="${k}"></label>`:''}
                 <label>Recupero (s)
@@ -1968,6 +2039,9 @@ function openModal(i){
   st.recent=st.recent||[];
   st.recent=[i,...st.recent.filter(x=>x!==i)].slice(0,8);
   const itHint=itName(e.n);
+  /* v30: descrizione in ITALIANO (d_it, generata dal dizionario fitness) con
+     fallback al testo originale inglese per gli esercizi non tradotti */
+  const descIT=(typeof e.d_it==='string'&&e.d_it&&e.d_it!==e.d)?e.d_it:e.d;
   const p1=photo1Of(e);
   const photoHtml=p1
     ? `<div class="photo-duo">
@@ -1996,7 +2070,7 @@ function openModal(i){
         ${itHint&&itHint.toLowerCase()!==e.n.toLowerCase()?`<p class="mu" style="margin:0 0 12px;font-size:12.5px" title="Traduzione indicativa dei termini del nome">🇮🇹 Suggerimento: <b>${esc(itHint)}</b></p>`:''}
         <div>${e.m.map((m,k)=>`<span class="tg${k?'':' p'}">${MN[m]}</span>`).join('')}</div>
         <div style="margin-top:10px"><button class="chip" id="alt-btn" title="Esercizi che allenano gli stessi muscoli con le TUE attrezzature">🔄 Mostra alternative per muscolo e attrezzatura</button><div id="alt-wrap" style="margin-top:8px"></div></div>
-        ${e.d?proBlock('Come si esegue',e.d):''}
+        ${descIT?proBlock('Come si esegue',descIT):''}
         ${e.t?proBlock('Consiglio del coach',e.t):''}
         ${e.r?proBlock('Errore comune da evitare',e.r):''}
         <div class="adr">
@@ -3656,6 +3730,8 @@ function currentPayload(){
     audioFx:st.audioFx!==false,
     /* v25: mascotte + cura + obiettivo volume (prima non persistevano!) */
     pet:st.pet||null, petCheck:st.petCheck||{}, volGoal:+st.volGoal||12000,
+    /* v30: vista privata/condivisione */
+    viewMode:(st.viewMode==='condivisione')?'condivisione':'privata',
     bodyProfile:st.bodyProfile||defaultState().bodyProfile
   };
 }
@@ -3724,22 +3800,42 @@ async function finishCloudLogin(fbUser, ident){
 function startLinkWatch(){
   if(!(window.FormaCloud&&window.FormaCloud.available())||!currentUid)return;
   stopLinkWatch();
+  /* v27fix anti "ricaricamento infinito": la firma include SOLO i campi che
+     cambiano la schermata. lastMsg e lastRead (scritti dalla chat a ogni
+     messaggio/ricevuta di lettura) sono ESCLUSI: prima ogni snapshot dei
+     collegamenti rifaceva save()+renderRolePanels() con rimonta della chat,
+     e la rimonta riscriveva sui link -> nuovo snapshot -> loop infinito. */
+  const linkSig=ls=>JSON.stringify((ls||[]).map(l=>[
+    l.id,l.status,l.requestedBy||'',l.coachName||'',l.athleteName||'',l.confirmedAt||'',
+    JSON.stringify(l.consenso||{}),
+    l.scheda?JSON.stringify([String(l.scheda.updated||''),String(l.scheda.applied||'')]):'',
+    l.weekReport?String(l.weekReport.at||''):'',
+    l.logs?(l.logs.length+'|'+String((l.logs[l.logs.length-1]||{}).t||'')):''
+  ].join('~')));
+  let lastSig=null;
   linkUnsub=window.FormaCloud.watchLinks(currentUid,links=>{
     st.clients=links;
-    save();
-    /* v17 fix (12.11): ripristina la vista cliente dopo un reload */
-    try{
-      const pendingId=sessionStorage.getItem('forma_coachView');
-      if(pendingId&&!coachView){
-        const l=links.find(x=>x.id===pendingId&&x.status==='active'&&x.coach===currentUid);
-        if(l)openClientScheda(pendingId,true);else sessionStorage.removeItem('forma_coachView');
-      }
-    }catch(e){}
-    renderRolePanels();
-    const newReq=links.find(l=>l.status==='pending'&&l.athlete===currentUid&&l.requestedBy==='coach'&&!l._notified);
-    if(newReq){newReq._notified=true;toast('🔔 Nuova richiesta di collegamento dall\'allenatore '+ (newReq.coachName||'')+' — conferma in Area Personale');}
+    const sig=linkSig(links);
+    if(sig!==lastSig){ /* solo se qualcosa di VISIBLE è cambiato */
+      lastSig=sig;
+      save();
+      /* v17 fix (12.11): ripristina la vista cliente dopo un reload */
+      try{
+        const pendingId=sessionStorage.getItem('forma_coachView');
+        if(pendingId&&!coachView){
+          const l=links.find(x=>x.id===pendingId&&x.status==='active'&&x.coach===currentUid);
+          if(l)openClientScheda(pendingId,true);else sessionStorage.removeItem('forma_coachView');
+        }
+      }catch(e){}
+      renderRolePanels();
+    }
+    /* il toast per la richiesta Push parte UNA volta per richiesta
+       (registro dedicato: il flag _notified si perdeva a ogni snapshot) */
+    const newReq=links.find(l=>l.status==='pending'&&l.athlete===currentUid&&l.requestedBy==='coach'&&!linkToastSeen.has(l.id));
+    if(newReq){linkToastSeen.add(newReq.id);toast('🔔 Nuova richiesta di collegamento dall\'allenatore '+ (newReq.coachName||'')+' — conferma in Area Personale');}
   });
 }
+const linkToastSeen=new Set();
 
 /* Messaggio d'aiuto quando firebase-config.js non è stato caricato:
    distingue i tre casi possibili così l'utente sa subito cosa fare. */
@@ -4354,7 +4450,7 @@ async function generateDietWithGemini(mode){
   const isVar = mode === 'varieta';
 
   if(!currentUser || !userApiKey){
-    if(statusEl) statusEl.innerHTML = 'ℹ️ Nessuna API Key Gemini collegata: ho generato il menu dal database locale. Per proposte infinite e personalizzate con AI, registra la tua API Key nella <b>Sezione 9 (AI Coach)</b>.';
+    if(statusEl) statusEl.innerHTML = 'ℹ️ Nessuna API Key Gemini collegata: ho generato il menu dal database locale. Per proposte infinite e personalizzate con AI, registra la tua API Key nella <b>sezione Coach AI</b> (in fondo alla pagina).';
     renderDietPlan(null, isVar ? '🎲 Varietà (Database Locale)' : 'Motore Nutrizionale FORMA');
     toast(isVar ? '🎲 Nuova varietà generata (locale)!' : '🍽️ Menu generato!');
     return;
@@ -4506,7 +4602,7 @@ Rispondi SOLO con un oggetto JSON valido (senza markdown, senza backtick) nel fo
     if(dish&&dish.name){
       m.dish=dish;st.dietPlan.meals=meals;
       renderDietPlan(meals,'🔄 Alternativa locale • '+m.label);
-      toast(userApiKey?'⚠️ Gemini non raggiungibile: alternativa dal database locale':'ℹ️ API key Gemini assente: alternativa dal database locale (Sezione 9 per attivarla)');
+      toast(userApiKey?'⚠️ Gemini non raggiungibile: alternativa dal database locale':'ℹ️ API key Gemini assente: alternativa dal database locale (sezione Coach AI, in fondo alla pagina, per attivarla)');
       if(statusEl)statusEl.textContent='⚠️ Alternativa dal database locale ('+err.message+').';
     }else{
       toast('⚠️ Alternativa non disponibile al momento, riprova');
@@ -5087,20 +5183,19 @@ document.addEventListener('click',ev=>{
    SOLO per le categorie con consenso esplicito dell'allenato al momento del
    collegamento (accessi/durate, azioni sul sito, chat). Nessun consenso = no sync.
    ============================================================================ */
-const ptChatUnsub=()=>{if(chatUnsub){chatUnsub();chatUnsub=null;return true;}return false;};
+const ptChatUnsub=()=>{const had=chatMounts.length>0;stopPTChat();return had;}; /* v27fix: chiude TUTTE le chat montate */
 const stopLinkWatch=()=>{if(linkUnsub){linkUnsub();linkUnsub=null;return true;}return false;};
 
 /* ============================================================================
-   v27 — STATI DI INTERFACCIA PER RUOLO
+   v27/v29/v30 — STATI DI INTERFACCIA PER RUOLO + DUE VISTE
+   v30: coach e allenato hanno ORA anche l'interfaccia completa "da individuale"
+   tramite la barra di scelta in cima (sezione #mode-dash):
+   - vista PRIVATA (predefinita): TUTTO il sito normalmente (sezioni 1-11,
+     Coach AI, corso, normative) come un utente individuale;
+   - vista CONDIVISIONE: la dashboard comunicativa del ruolo (coach: gestione
+     clienti/profilo/log/chat — allenato: collegamento/consensi/chat) + le
+     sezioni di lavoro da 1 a 8 + i Progressi (11 per l'utente) + le normative.
    - ospite / individuale: il sito resta come è (tutte le sezioni visibili).
-   - coach SENZA clienti attivi: vede SOLO la sua dashboard in cima (per
-     aggiungere/selezionare clienti), il Corso METRA e le sezioni legali
-     (13 Normativa Privacy + 14 Termini di Servizio).
-   - coach CON clienti: dashboard in cima (selettore + profilo del cliente:
-     scheda, log, report, chat PT) + tutte le sezioni; la chat AI resta
-     privata del cliente e NON viene mostrata al coach.
-   - allenato: la dashboard di collegamento è SEMPRE in cima (dopo l'intro);
-     tutte le altre sezioni appaiono SOLO quando il collegamento è attivo.
    ============================================================================ */
 function roleUIState(){
   if(!currentUser)return 'guest';
@@ -5114,29 +5209,39 @@ function roleUIState(){
   }
   return 'individuale';
 }
+function currentViewMode(){
+  return (st.viewMode==='condivisione'&&(st.role==='coach'||st.role==='allenato'))?'condivisione':'privata';
+}
 function applyRoleUI(){
   /* mappa definita QUI dentro (v27 fix): updateAuthUI viene chiamata anche
      all'avvio, PRIMA della riga dove prima stava la const (errore TDZ) */
-  const ROLE_SECTIONS={
-    'coach-empty':     ['coach-dash','metodo','privacy','termini'],
-    'coach-clients':   ['coach-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','store','progressi','metodo','privacy','termini'],
-    'allenato-solo':   ['athlete-dash','metodo','privacy','termini'],
-    'allenato-linked': ['athlete-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','pesate','ai-coach','store','progressi','metodo','privacy','termini']
+  const CONDIV={
+    'coach-empty':     ['coach-dash','privacy','termini'],
+    'coach-clients':   ['coach-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','pesate','progressi','privacy','termini'],
+    'allenato-solo':   ['athlete-dash','privacy','termini'],
+    'allenato-linked': ['athlete-dash','crea','esercizi','scheda','calorie','acqua','cardio','strumenti','pesate','progressi','privacy','termini']
   };
   const state=roleUIState();
-  const vis=ROLE_SECTIONS[state];
+  const mode=currentViewMode();
+  const vis=mode==='condivisione'?CONDIV[state]:null; /* privata = tutto (null) */
   document.body.dataset.roleState=state;
-  /* v27: le sezioni 10-14 (store/progressi/metodo/privacy/termini) sono FUORI
-     da <main> nel markup storico: il selettore copre entrambe le posizioni */
+  document.body.dataset.viewMode=mode;
+  /* v27/v29: le sezioni 9-11 (store/progressi/metodo) e le tre finali senza
+     numero (ai-coach/privacy/termini) sono FUORI da <main> nel markup storico:
+     il selettore copre entrambe le posizioni. v30: anche #mode-dash. */
   const SECS=$$('main section[id], body > section[id]');
   SECS.forEach(sec=>{
+    if(sec.id==='mode-dash'){
+      const show=!!currentUser&&(st.role==='coach'||st.role==='allenato');
+      sec.style.display=show?'block':'none';return;
+    }
     if(sec.id==='coach-dash'){
-      sec.style.display=(state==='coach-empty'||state==='coach-clients')?'block':'none';return;
+      sec.style.display=(mode==='condivisione'&&(state==='coach-empty'||state==='coach-clients'))?'block':'none';return;
     }
     if(sec.id==='athlete-dash'){
-      sec.style.display=(state==='allenato-solo'||state==='allenato-linked')?'block':'none';return;
+      sec.style.display=(mode==='condivisione'&&(state==='allenato-solo'||state==='allenato-linked'))?'block':'none';return;
     }
-    if(!vis){sec.style.display='';return;} /* ospite/individuale: tutto com'era */
+    if(!vis){sec.style.display='';return;} /* ospite/individuale/vista privata: tutto com'era */
     sec.style.display=vis.includes(sec.id)?'block':'none';
   });
   /* nav e hero: nascondi i link che puntano a sezioni non visibili */
@@ -5158,14 +5263,38 @@ function applyRoleUI(){
 
 function renderRolePanels(){
   renderRoleBanner();
+  renderModeBar();
   renderLinkBox();
   renderCoachPanel();
   renderCalendar();
   renderChatSessions();
   updateNotifBadge();
   renderStoreWait();
-  applyRoleUI(); /* v27: stati di interfaccia per ruolo */
+  applyRoleUI(); /* v27: stati di interfaccia per ruolo; v30: due viste */
   const nb=$('#notif-btn'); if(nb)nb.style.display=currentUser?'inline-flex':'none';
+}
+/* v30 — BARRA DI SCELTA VISTA (Area privata / Condivisione): visibile solo ai
+   ruoli coach e allenato collegati a un account. La scelta resta nel profilo
+   (st.viewMode) quindi segue l'utente anche su altri dispositivi. */
+function renderModeBar(){
+  const sec=document.getElementById('mode-dash'); if(!sec)return;
+  const show=!!currentUser&&(st.role==='coach'||st.role==='allenato');
+  sec.style.display=show?'block':'none';
+  if(!show)return;
+  const mode=currentViewMode();
+  sec.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  const hint=sec.querySelector('.mode-hint');
+  if(hint){
+    const state=roleUIState();
+    const HINTS={
+      'privata':'🏠 Area privata: tutto il sito, come nella versione individuale.',
+      'condivisione:coach-clients':'🤝 Condivisione: dashboard clienti + sezioni di lavoro (1-8) e progressi.',
+      'condivisione:coach-empty':'🤝 Condivisione: dashboard per aggiungere e gestire i clienti.',
+      'condivisione:allenato-linked':'🤝 Condivisione: pannello collegamento al coach + sezioni di lavoro (1-8) e progressi.',
+      'condivisione:allenato-solo':'🤝 Condivisione: pannello per collegarti al tuo allenatore.'
+    };
+    hint.textContent=HINTS[mode+':'+state]||HINTS[mode]||'';
+  }
 }
 function renderRoleBanner(){
   const el=$('#role-banner'); if(!el)return;
@@ -5252,11 +5381,25 @@ function renderLinkBox(){
   box.style.display=show?'grid':'none';
   /* v22: la chat coach↔atleta è stata RIMOSSA dall'app (richiesta gestore).
      Restano: richiesta di collegamento, consensi, telemetria, scheda coach. */
-  if(!show)return;
+  if(!show){renderLinkBox._sig=null;return;}
   const code=st.linkCode||'—';
   const links=st.clients||[];
   const pending=links.filter(l=>l.status==='pending'&&l.athlete===currentUid);
   const active=links.filter(l=>l.status==='active'&&l.athlete===currentUid);
+  /* v27fix: ricostruisci il box SOLO se qualcosa di VISIBLE è cambiato.
+     Ogni ricostruzione distruggerebbe la chat montata (flash "Caricamento…"
+     e impressione di ricaricamento continuo). I campi volatile della chat
+     (lastMsg e lastRead) non fanno parte della firma: un messaggio nuovo
+     NON ricostruisce il box, la chat si aggiorna da sola col suo listener. */
+  const sig=JSON.stringify([code,
+    pending.map(l=>[l.id,l.coachName||'']),
+    active.map(l=>[l.id,l.coachName||'',l.confirmedAt||'',JSON.stringify(l.consenso||{}),l.scheda?[String(l.scheda.updated||''),String(l.scheda.applied||'')]:null])
+  ]);
+  if(sig===renderLinkBox._sig)return;
+  renderLinkBox._sig=sig;
+  /* v30fix: salva i box delle chat VIVE prima della ricostruzione (vedi
+     renderCoachPanel): la chat non si ricarica mai, si sposta nel nuovo slot */
+  const liveAth=chatMounts.filter(x=>x.box&&x.box.isConnected&&body.contains(x.box));
   body.innerHTML=`
     <div class="code-box"><span>Il tuo codice identificativo:</span><b>${esc(code)}</b><button class="chip" id="link-copy-code" style="font-size:12px">📋 Copia</button></div>
     ${pending.map(l=>`
@@ -5288,13 +5431,21 @@ function renderLinkBox(){
     ${!pending.length&&!active.length?`<p class="mu" style="font-size:13px">Nessun collegamento attivo: invia al tuo allenatore la tua EMAIL oppure il tuo codice <b>${esc(code)}</b> (basta uno dei due: il coach ti troverà e ti invierà la richiesta Push — deciderai tu le autorizzazioni di monitoraggio).</p>`:''}
   `;
   /* v24: monto la chat per i collegamenti attivi con consenso chat.
-     La stanza è l'unione ordinata dei due UID: identica su entrambi i lati. */
+     La stanza è l'unione ordinata dei due UID: identica su entrambi i lati.
+     v27fix: renderPTChat mantiene la chat viva (niente rimonta a ogni
+     snapshot dei collegamenti) e qui chiudiamo le chat rimaste orfane.
+     v30fix: il box vivo sopravvive alla ricostruzione del box (liveAth). */
   active.forEach(l=>{
     if(l.consenso&&l.consenso.chat){
       const slot=document.getElementById('athlete-chat-'+l.id);
-      if(slot)renderPTChat(slot,l);
+      if(slot){
+        const alive=liveAth.find(x=>x.conv===convId(l.coach,l.athlete));
+        if(alive){slot.appendChild(alive.box);alive.slot=slot;}
+        else renderPTChat(slot,l);
+      }
     }
   });
+  pruneChatMounts();
 }
 
 /* ---- COACH: selettore clienti in alto alla dashboard ---- */
@@ -5307,6 +5458,11 @@ function renderCoachPanel(){
   const mine=links.filter(l=>l.status==='active'&&l.coach===currentUid);
   const pending=links.filter(l=>l.status==='pending'&&l.coach===currentUid);
   const sel=mine.find(l=>l.id===selClient)||mine[0];
+  /* v30fix: PRIMA di ricostruire, salva i box delle chat VIVE dentro questo
+     pannello: dopo il render vengono re-inseriti nel nuovo slot SENZA
+     rimonta (listener e cronologia restano: i messaggi continuano ad
+     arrivare anche mentre il pannello si aggiorna, es. con nuovi log). */
+  const liveChats=chatMounts.filter(x=>x.box&&x.box.isConnected&&wrap.contains(x.box));
   wrap.innerHTML=`
     <div class="coach-bar">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -5326,11 +5482,19 @@ function renderCoachPanel(){
       ${sel?coachClientHTML(sel):''}
     </div>`;
   /* v24: dopo il render, monto la chat col cliente selezionato (SOLO se ha
-     dato il consenso chat: la stanza è l'unione ordinata dei due UID). */
+     dato il consenso chat: la stanza è l'unione ordinata dei due UID).
+     v27fix: se la chat è già viva (pannello ri-renderizzato) viene SPOSTATA
+     nel nuovo slot senza rimonta né ricarica; le chat orfane vengono chiuse.
+     v30fix: il box vivo sopravvive alla ricostruzione del pannello (liveChats). */
   if(sel&&sel.consenso&&sel.consenso.chat){
     const slot=document.getElementById('coach-chat-'+sel.id);
-    if(slot)renderPTChat(slot,sel);
+    if(slot){
+      const alive=liveChats.find(x=>x.conv===convId(sel.coach,sel.athlete));
+      if(alive){slot.appendChild(alive.box);alive.slot=slot;}
+      else renderPTChat(slot,sel);
+    }
   }
+  pruneChatMounts();
 }
 function coachClientHTML(l){
   const logs=(l.logs||[]).slice().reverse().slice(0,60);
@@ -5472,23 +5636,64 @@ function convId(a,b){return [a,b].sort().join('__');}
    - notifiche: toast in-app se la pagina è in primo piano, Notifica desktop
      (Notification API, senza servizi esterni) se è in background;
    - XSS: tutto il testo utente passa sempre da esc(). */
-function renderPTChat(container,link){
-  if(!container)return;
+/* v27fix — REGISTRO dei montaggi chat: ogni chat viva è tracciata qui.
+   Serve a eliminare il bug del "ricaricamento infinito":
+   prima ogni snapshot dei collegamenti ricostruiva l'interfaccia RIMONTANDO
+   la chat, e ogni snapshot chat chiamava markRead che RISCRIVEVA il documento
+   links -> nuovo snapshot dei collegamenti -> nuova rimonta -> nuovo markRead:
+   un loop infinito di scritture e re-render (la pagina sembrava ricaricarsi
+   all'infinito appena si mandava un messaggio, specie nel box consensi).
+   Ora: la chat VIVA non si rimonta mai, e markRead parte SOLO quando arriva
+   davvero un messaggio nuovo dell'altra persona (una sola scrittura). */
+const chatMounts=[]; /* {conv, slot, box, unsub, onVis} */
+function pruneChatMounts(){
+  for(let i=chatMounts.length-1;i>=0;i--){
+    const x=chatMounts[i];
+    if(!x.box.isConnected){ /* il contenitore è stato ricostruito: chat morta */
+      try{x.unsub();}catch(e){}
+      if(x.onVis)try{document.removeEventListener('visibilitychange',x.onVis);}catch(e){}
+      chatMounts.splice(i,1);
+    }
+  }
+}
+function renderPTChat(slot,link){
+  if(!slot)return;
+  const conv=convId(link.coach,link.athlete);
   const myRole=currentUid===link.coach?'coach':'athlete';
   const otherName=myRole==='coach'?(link.athleteName||'atleta'):(link.coachName||'coach');
-  container.innerHTML=`
+  /* 1) già montata e VIVA in questo slot: non toccare nulla (niente rimonta,
+        niente "Caricamento messaggi…", nessun listener doppio) */
+  if(chatMounts.some(x=>x.conv===conv&&x.slot===slot&&x.box.isConnected))return;
+  /* 2) montata viva ALTROVE (il pannello è stato ri-renderizzato): SPOSTA il
+        box nella nuova posizione mantenendo listener e cronologia: la chat non
+        si ricarica mai visivamente */
+  const alive=chatMounts.find(x=>x.conv===conv&&x.box.isConnected&&x.slot!==slot);
+  if(alive){
+    pruneChatMounts();
+    slot.dataset.ptConv=conv;
+    slot.appendChild(alive.box);
+    alive.slot=slot;
+    return;
+  }
+  /* 3) smonta le chat morte (slot ricostruiti) per liberare i listener */
+  pruneChatMounts();
+  if(!(window.FormaCloud&&window.FormaCloud.available())){slot.innerHTML='<p class="mu">Serve il cloud attivo per la chat.</p>';return;}
+  slot.dataset.ptConv=conv;
+  slot.innerHTML=`
     <div class="pt-chat-box">
-      <div class="pt-msgs" id="pt-msgs"><div class="mu" style="text-align:center;font-size:12px">Caricamento messaggi…</div></div>
-      <form class="pt-in" id="pt-form">
-        <input type="text" id="pt-q" placeholder="Messaggio a ${esc(otherName)}…" maxlength="800" required>
+      <div class="pt-msgs"><div class="mu" style="text-align:center;font-size:12px">Caricamento messaggi…</div></div>
+      <form class="pt-in pt-form">
+        <input type="text" class="pt-q" placeholder="Messaggio a ${esc(otherName)}…" maxlength="800" required>
         <button type="submit" class="btn" style="padding:8px 16px">Invia ➤</button>
-        <button type="button" class="chip" id="pt-notify" title="Attiva gli avvisi del browser quando arriva un messaggio mentre hai la pagina in background">🔔 Avvisi</button>
+        <button type="button" class="chip pt-notify" title="Attiva gli avvisi del browser quando arriva un messaggio mentre hai la pagina in background">🔔 Avvisi</button>
       </form>
       <p class="mu" style="font-size:10.5px;margin:0">Messaggi salvati con data e ora, consultabili solo da te e da ${esc(otherName)} (stanza ${esc(convId(link.coach,link.athlete)).slice(0,9)}…•…). Il consenso chat può essere revocato quando vuoi.</p>
     </div>`;
-  /* Stanza = unione ordinata dei due UID (stesso identifikatore sui due lati) */
-  const conv=convId(link.coach,link.athlete);
+  const box=slot.querySelector('.pt-chat-box'); if(!box)return;
+  /* Stanza = unione ordinata dei due UID (stesso identificatore sui due lati) */
   let lastSeenTs=0;
+  let markedReadTs=0;      /* ultimo messaggio dell'altro già segnato come letto */
+  let pendingReadTs=0;     /* da segnare appena la pagina torna in primo piano */
   const notifyDesktop=(m)=>{
     /* Notifica SOLO se la pagina è in background e il permesso è concesso */
     try{
@@ -5498,36 +5703,77 @@ function renderPTChat(container,link){
       new Notification('💬 '+otherName,{body:String(m.text||'').slice(0,120),tag:'forma-chat-'+conv});
     }catch(e){}
   };
-  const load=()=>{
-    chatUnsub=window.FormaCloud.watchChat(conv,msgs=>{
-      const box=$('#pt-msgs'); if(!box)return;
-      const lastRead=myRole==='coach'?(link.lastReadAthlete||0):(link.lastReadCoach||0);
-      box.innerHTML=msgs.length?msgs.map(m=>{
-        const mine=m.who===myRole;
-        const read=mine&&(m.ts<=lastRead);
-        return `<div class="pt-msg ${m.who}">${esc(m.text)}${m.ts?`<span class="msg-time${mine&&!read?' unread':''}">${new Date(m.ts).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${mine?(read?' • letto':' • inviato'):''}</span>`:''}</div>`;
-      }).join(''):'<div class="mu" style="text-align:center;font-size:12px">Nessun messaggio: scrivi il primo 👋</div>';
-      const mb=$('#pt-msgs'); if(mb)mb.scrollTop=mb.scrollHeight;
-      /* segna come letti i propri messaggi visti */
-      const lastMine=msgs.filter(m=>m.who!==myRole).slice(-1)[0];
-      if(lastMine)window.FormaCloud.markRead(conv,myRole,Date.now()).catch(()=>{});
-      /* v24: notifica desktop per i messaggi NUOVI arrivati mentre la pagina
-         era in background (il listener resta vivo anche a scheda nascosta). */
-      const latest=msgs[msgs.length-1];
-      if(latest&&latest.ts&&lastSeenTs&&latest.ts>lastSeenTs&&latest.who!==myRole){
-        notifyDesktop(latest);
-        if(document.hidden){ /* badge titolo: (1) FORMA */
-          try{document.title='(1) FORMA 400';}catch(e){}
-        }
+  const doMarkRead=ts=>{try{window.FormaCloud.markRead(conv,myRole,ts).catch(()=>{});}catch(e){}};
+  const onVis=()=>{try{if(!document.hidden&&pendingReadTs>markedReadTs){markedReadTs=pendingReadTs;doMarkRead(pendingReadTs);}}catch(e){}};
+  document.addEventListener('visibilitychange',onVis);
+  /* v30fix — LE CAUSE dei "messaggi che non arrivano più":
+     1) il listener nasceva PRIMA che la stanza chat/{convId} esistesse: le
+        regole negano la lettura della sottocollezione se il documento padre
+        manca (get() su parentUsers fallisce) -> onSnapshot moriva con
+        permission-denied e NON ripartiva più finché non si riapriva la
+        sezione. Ora la stanza viene CREATA (ensureChatConv, setDoc merge
+        idempotente) PRIMA di attaccare l'ascolto;
+     2) dopo un errore (rete, permessi) il listener restava morto per sempre:
+        ora si riattacca da solo fino a 3 volte (con pausa crescente);
+     3) il box vivo viene PRESERVATO quando i pannelli si ri-renderizzano
+        (vedi renderCoachPanel/renderLinkBox v30): niente rimontaggi che
+        interrompono l'ascolto proprio quando arriva un messaggio. */
+  const convUsers=[link.coach,link.athlete].filter(Boolean);
+  const mount={conv,slot,box,unsub:null,onVis};
+  chatMounts.push(mount);
+  let chatRetries=0;
+  const startWatch=()=>{
+    if(!box.isConnected)return; /* il pannello è stato ricostruito nel frattempo */
+    try{
+      mount.unsub=window.FormaCloud.watchChat(conv,msgs=>{
+    const msgBox=slot.querySelector('.pt-msgs'); if(!msgBox||!box.isConnected)return; /* slot ricostruito: la chat verrà rimontata pulita */
+    const lastRead=myRole==='coach'?(link.lastReadAthlete||0):(link.lastReadCoach||0);
+    msgBox.innerHTML=msgs.length?msgs.map(m=>{
+      const mine=m.who===myRole;
+      const read=mine&&(m.ts<=lastRead);
+      return `<div class="pt-msg ${m.who}">${esc(m.text)}${m.ts?`<span class="msg-time${mine&&!read?' unread':''}">${new Date(m.ts).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${mine?(read?' • letto':' • inviato'):''}</span>`:''}</div>`;
+    }).join(''):'<div class="mu" style="text-align:center;font-size:12px">Nessun messaggio: scrivi il primo 👋</div>';
+    msgBox.scrollTop=msgBox.scrollHeight;
+    /* v27fix: segna come letti i messaggi dell'ALTRO SOLO quando arriva
+       davvero un messaggio nuovo (prima: markRead(Date.now()) a OGNI snapshot
+       -> riscrittura del link -> loop di ricaricamento infinito). Il valore
+       scritto è il timestamp DEL messaggio (stabile): riscriverlo non produce
+       mai cambiamenti e quindi non genera nuovi snapshot. */
+    const lastOther=msgs.filter(m=>m.who!==myRole).slice(-1)[0];
+    const otherTs=lastOther&&lastOther.ts?lastOther.ts:0;
+    if(otherTs>markedReadTs){
+      if(!document.hidden){markedReadTs=otherTs;doMarkRead(otherTs);}
+      else pendingReadTs=otherTs; /* in background: si segna al ritorno in primo piano */
+    }
+    /* v24: notifica desktop per i messaggi NUOVI arrivati mentre la pagina
+       era in background (il listener resta vivo anche a scheda nascosta). */
+    const latest=msgs[msgs.length-1];
+    if(latest&&latest.ts&&lastSeenTs&&latest.ts>lastSeenTs&&latest.who!==myRole){
+      notifyDesktop(latest);
+      if(document.hidden){ /* badge titolo: (1) FORMA */
+        try{document.title='(1) FORMA 400';}catch(e){}
       }
-      if(latest&&latest.ts)lastSeenTs=latest.ts;
-      if(!document.hidden)try{document.title='FORMA 400 v17 – Schede, Libreria Completa, Dieta Su Misura & AI Coach';}catch(e){}
-    });
+    }
+    if(latest&&latest.ts)lastSeenTs=latest.ts;
+    if(!document.hidden)try{document.title='FORMA 400 v17 – Schede, Libreria Completa, Dieta Su Misura & AI Coach';}catch(e){}
+  },err=>{
+        console.warn('[FORMA] watchChat:',err);
+        if(box.isConnected&&chatRetries<3){
+          chatRetries++;
+          setTimeout(()=>{
+            if(!box.isConnected)return;
+            try{if(mount.unsub){mount.unsub();mount.unsub=null;}}catch(e){}
+            try{window.FormaCloud.ensureChatConv(conv,convUsers).catch(()=>{}).then(()=>startWatch());}catch(e){startWatch();}
+          },600*chatRetries);
+        }
+      });
+    }catch(e){console.warn('[FORMA] watchChat:',e);}
   };
-  if(window.FormaCloud&&window.FormaCloud.available())load();
-  else {container.innerHTML='<p class="mu">Serve il cloud attivo per la chat.</p>';return;}
-  const form=$('#pt-form'); if(!form)return;
-  $('#pt-notify')?.addEventListener('click',()=>{
+  try{
+    window.FormaCloud.ensureChatConv(conv,convUsers).catch(()=>{}).then(()=>startWatch());
+  }catch(e){startWatch();}
+  const form=slot.querySelector('.pt-form'); if(!form)return;
+  slot.querySelector('.pt-notify')?.addEventListener('click',()=>{
     try{
       if(!('Notification' in window))return toast('Il tuo browser non supporta le notifiche');
       Notification.requestPermission().then(p=>{
@@ -5537,14 +5783,27 @@ function renderPTChat(container,link){
   });
   form.addEventListener('submit',ev=>{
     ev.preventDefault();
-    const inp=$('#pt-q'); const txt=inp.value.trim(); if(!txt)return;
+    const inp=slot.querySelector('.pt-q'); if(!inp)return;
+    const txt=inp.value.trim(); if(!txt)return;
     inp.value='';
-    window.FormaCloud.sendChatMsg(conv,{who:myRole,text:txt,ts:Date.now(),name:currentUser}).then(()=>{
-      track('chat','messaggio a '+otherName);
-    }).catch(e=>toast('⚠️ Invio non riuscito: '+String(e.message||e).slice(0,50)));
+    /* v30fix: se l'invio fallisce (es. stanza non ancora creata o rete), riprova
+       UNA volta dopo aver ricreato la conversazione prima di arrendersi. */
+    const send=retry=>window.FormaCloud.sendChatMsg(conv,{who:myRole,text:txt,ts:Date.now(),name:currentUser})
+      .then(()=>{track('chat','messaggio a '+otherName);})
+      .catch(e=>{
+        if(retry){toast('⚠️ Invio non riuscito: '+String(e.message||e).slice(0,50));return;}
+        try{window.FormaCloud.ensureChatConv(conv,convUsers).catch(()=>{}).then(()=>send(true));}catch(e2){toast('⚠️ Invio non riuscito: '+String(e.message||e).slice(0,50));}
+      });
+    send(false);
   });
 }
-function stopPTChat(){if(chatUnsub){chatUnsub();chatUnsub=null;}}
+function stopPTChat(){
+  chatMounts.forEach(x=>{
+    try{x.unsub();}catch(e){}
+    if(x.onVis)try{document.removeEventListener('visibilitychange',x.onVis);}catch(e){}
+  });
+  chatMounts.length=0;
+}
 
 /* ============================================================================
    v24 — FEATURE DA UTENTE PALESTRATO
@@ -6061,6 +6320,16 @@ document.addEventListener('click',ev=>{
   else if(g('#ob-sub')){sendSubRequest(obPlan);obStep='wait';renderOb();}
   else if(g('#ob-code')){confirmObDone();$('#ob-dlg').close();openProModal('Inserisci il codice PRO ricevuto dall\'amministratore: sblocca tutto.');}
   else if(g('#ob-close')){confirmObDone();$('#ob-dlg').close();}
+  /* v30: cambio vista Area privata / Condivisione (solo coach e allenato) */
+  else if(x=g('[data-mode]')){
+    if(currentUser&&(st.role==='coach'||st.role==='allenato')){
+      st.viewMode=(x.dataset.mode==='condivisione')?'condivisione':'privata';
+      save();
+      renderRolePanels();
+      try{const md=document.getElementById('mode-dash');if(md)md.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}
+      toast(st.viewMode==='condivisione'?'🤝 Vista Condivisione: dashboard + sezioni di lavoro e progressi':'🏠 Vista Area privata: tutto il sito normalmente');
+    }
+  }
   else if(g('#notif-btn')){renderNotifs();}
   else if(g('#notif-close')||ev.target.id==='notif-dlg'){const nd=$('#notif-dlg');if(nd)nd.close();}
   else if(g('#timer-fs')){toggleTimerFs();}
@@ -6825,20 +7094,25 @@ setTimeout(resumeSessionHint, 2500);
    (si aggiorna poi a ogni render della dashboard e dopo ogni cura) */
 try{mountPetBubble();}catch(e){}
 
-/* v26 — Sezioni legali (13 Normativa Privacy & 14 Termini di Servizio):
+/* v26/v27/v29 — Sezioni richiudibili con la freccia a lato del titolo:
+   Coach AI (in fondo, FUORI numerazione), Corso Sistema METRA (sez. 11),
+   Normativa Privacy e Termini di Servizio (finali, senza numero).
    SEMPRE CHIUSE al caricamento; si aprono e chiudono SOLO con la freccia
-   a lato del titolo (clic sul titolo NON apre nulla). Un link diretto alla
-   sezione (#privacy / #termini: menu, footer o link dentro i Termini)
-   apre automaticamente la sezione richiesta, altrimenti il link non
-   porterebbe a nessun contenuto. Al prossimo caricamento tornano chiuse. */
+   (clic sul titolo NON apre nulla). Un link diretto alla sezione (#ai-coach,
+   #metodo, #privacy / #termini: menu, hero, footer o link dentro i Termini)
+   apre automaticamente la sezione richiesta, altrimenti il link non porterebbe
+   a nessun contenuto. Al prossimo caricamento tornano chiuse. Aprendo la
+   Coach AI la chat scorre subito all'ultimo messaggio. */
 (() => {
-  const FOLDS=['privacy','termini'];
+  const FOLDS=['ai-coach','metodo','privacy','termini'];
   const setFold=(id,open)=>{
     const body=document.getElementById(id+'-body');
     const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
     if(!body||!btn)return;
     body.hidden=!open;
     btn.setAttribute('aria-expanded',open?'true':'false');
+    /* v29: la chat AI riaperta riparte dall'ultimo messaggio */
+    if(open&&id==='ai-coach')setTimeout(()=>{const m=document.getElementById('ai-msgs');if(m)m.scrollTop=m.scrollHeight;},60);
   };
   FOLDS.forEach(id=>{
     const btn=document.querySelector('.fold-arrow[data-fold="'+id+'"]');
@@ -6859,4 +7133,42 @@ try{mountPetBubble();}catch(e){}
   };
   window.addEventListener('hashchange',openFromHash);
   if((location.hash||'').length>1)setTimeout(openFromHash,150);
+})();
+
+/* v27 — MOBILE: elenco esercizi espandibile + interfaccia dedicata telefono.
+   Rilevamento dispositivo: body.is-mobile (media query ≤760px, aggiornata al
+   resize/rotazione). Sulla scheda ogni esercizio diventa una RIGA COMPATTA
+   dell'elenco (foto piccola + nome + riepilogo serie/recupero + spunta ✓):
+   il tocco sul nome o sul chevron ▾ apre/chiude i dettagli (recupero, note,
+   1RM, griglia serie). Da PC tutto resta esattamente com'era: il chevron e
+   il riepilogo sono nascosti e le righe restano riquadri sempre aperti. */
+(() => {
+  const mq=window.matchMedia('(max-width: 760px)');
+  const apply=()=>{try{document.body.classList.toggle('is-mobile',mq.matches);}catch(e){}};
+  if(mq.addEventListener)mq.addEventListener('change',apply);else if(mq.addListener)mq.addListener(apply);
+  apply();
+  document.addEventListener('click',ev=>{
+    /* chevron ▾ dell'esercizio: apre/chiude la riga (solo mobile lo mostra) */
+    const exp=ev.target.closest('li.it [data-exp]');
+    if(exp){
+      const li=exp.closest('li.it');if(!li)return;
+      const open=!li.classList.contains('open');
+      li.classList.toggle('open',open);
+      exp.setAttribute('aria-expanded',open?'true':'false');
+      return;
+    }
+    if(!document.body.classList.contains('is-mobile'))return;
+    /* tocco sul nome dell'esercizio = apri/chiudi la riga
+       (la foto apre ancora la scheda esercizio completa: non la intercettiamo) */
+    const nm=ev.target.closest('li.it > .nm');
+    if(nm&&!ev.target.closest('button,input,a,select,label')){
+      const li=nm.closest('li.it');
+      if(li){
+        const open=!li.classList.contains('open');
+        li.classList.toggle('open',open);
+        const btn=li.querySelector('.mob-exp');
+        if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
+      }
+    }
+  },{passive:true});
 })();

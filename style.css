@@ -595,3 +595,148 @@ body.exam-mode .corpo .quiz{outline:2px solid var(--pri)}
    che prima arrivava da section>.w>p.mu */
 .fold-body>p.mu{margin:6px 0 22px;font-size:16px;max-width:46em}
 @media(max-width:640px){.fold-arrow{width:42px;height:42px}.fold-head{gap:10px}}
+
+/* ============================================================
+   v27 — CORSO METRA: sezione richiudibile (freccia a lato) + look curato
+   ============================================================ */
+#metodo.fold-sec>.w>.fold-body>.corso-head,
+#metodo .corso-head{
+  background:linear-gradient(135deg,var(--pan),var(--cd) 65%);
+  border:1px solid var(--pri);border-radius:20px;
+  box-shadow:0 6px 22px rgba(43,63,240,.08);
+}
+#metodo .corso-head h3{font-size:26px;letter-spacing:.01em}
+#metodo .prog-bar{background:color-mix(in srgb,var(--pri) 14%,var(--cd))}
+#metodo .prog-bar i{background:linear-gradient(90deg,var(--pri),var(--acc))}
+.corso-mod{transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.corso-mod summary{border-left:4px solid transparent;transition:background .15s ease,border-color .15s ease}
+.corso-mod[open]{box-shadow:0 4px 16px rgba(8,14,80,.07)}
+.corso-mod[open]>summary{border-bottom:1px solid var(--ln)}
+.corso-mod:not([open]):hover{transform:translateY(-1px);box-shadow:0 3px 12px rgba(8,14,80,.08)}
+.corso-mod summary::after{content:"▸";margin-left:auto;color:var(--mu);font-size:18px;transition:transform .18s ease;flex-shrink:0}
+.corso-mod[open] summary::after{transform:rotate(90deg);color:var(--pri)}
+.mod-num{border-radius:12px;box-shadow:inset 0 0 0 1px var(--ln)}
+.corso-mod.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 4%,var(--cd))}
+.corso-mod.done .mod-num{box-shadow:none}
+.corso-mod:not([open]) .corpo-lockrow{}
+.corso-mod .mu{min-width:0}
+#corso-lock{border-radius:20px}
+#corso-lock h3{font-size:24px}
+#metodo .cf#cert-verify{background:var(--cd)}
+
+/* ============================================================
+   v27 — MOBILE (≤760px): interfaccia dedicata al telefono
+   - esercizi della scheda = ELENCO di righe compatte apribili/chiudibili
+     (tocco sul nome o chevron ▾) invece di riquadri sempre aperti
+   - tabelle, barre delle azioni, dialoghi e notifiche riorganizzati
+   Da PC (desktop/tablet orizzontale) NIENTE cambia: questi stili valgono
+   solo sotto i 760px e gli elementi dedicati sono nascosti altrove.
+   ============================================================ */
+/* elementi dedicati mobile: nascosti su desktop */
+.mob-sum{display:none}
+.mob-exp{display:none}
+
+@media (max-width:760px){
+  /* ---- struttura generale più respirabile ---- */
+  .w{padding:0 14px}
+  section{padding:34px 0 6px}
+  header .w{height:auto;min-height:54px;gap:6px;padding:8px 12px}
+  .logo{font-size:26px}
+  nav{gap:4px}
+  nav a{padding:6px 10px;font-size:13px;white-space:nowrap}
+  #main-nav .navg b{font-size:10.5px}
+  h2{font-size:25px}
+  .tabs-bar{scroll-snap-type:x proximity;gap:6px;margin-bottom:12px}
+  .tab{scroll-snap-align:start;padding:6px 12px;font-size:15px}
+  .day-head{padding:12px;border-radius:14px}
+  .day-title input{width:100%;font-size:16px}
+  .day-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  .day-actions .btn,.day-actions .chip{width:100%;justify-content:center;margin:0;padding:10px 8px}
+  .fl{padding:14px;border-radius:16px}
+  .fl-top input{min-width:0}
+  .coach-bar{padding:12px;border-radius:16px}
+  .code-box b{font-size:18px}
+  dialog{width:calc(100% - 12px);max-width:calc(100vw - 12px);border-radius:18px;max-height:94vh}
+  /* toast delle notifiche: sopra il pallino mascotte e il banner install, mai coperto */
+  #ts{bottom:calc(150px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 20px);font-size:13.5px;padding:10px 16px;text-align:center}
+  /* pallino mascotte: ancorato in basso a destra SOPRA il banner install */
+  #pet-bubble{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  /* banner installazione PWA: compatto, a tutta larghezza utile, non copre i contenuti */
+  #install-banner{bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 20px)!important;border-radius:16px!important;font-size:12.5px!important;padding:10px 12px!important;gap:8px!important;flex-wrap:wrap!important;justify-content:center!important}
+  @media (max-width:560px){#install-banner span{display:none!important}}
+  /* griglia libreria: due colonne compatte */
+  .mn{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mn .card{padding:8px}
+  .mn .card h3{font-size:15px;margin:8px 3px 2px}
+  .mn .card .mu{font-size:11px;margin:0 3px 6px}
+  .mn .card .fg{max-height:130px;border-radius:12px}
+  .mn .card .add{padding:6px 10px;font-size:12px;width:100%}
+  .mn .card .row{flex-direction:column;align-items:stretch;gap:6px}
+  .mn .card .lv{align-self:flex-start}
+  /* ---- SCHEDA (v30): esercizi a STRISCE compatte stile Hevy ----
+     riga = icona rotonda della foto + nome piccolo + riepilogo serie + ✓
+     separate da un filetto; il tocco su nome/chevron apre la scheda completa
+     come pannello (recupero, note, 1RM, griglia serie). */
+  .it{grid-template-columns:38px minmax(0,1fr) auto auto;grid-template-areas:"ph nm ac exp";gap:2px 9px;align-items:center;padding:8px 6px;border-radius:0;box-shadow:none;background:transparent;border:0;border-bottom:1px solid var(--ln)}
+  .it:last-child{border-bottom:0}
+  .it .th{grid-area:ph;width:38px;aspect-ratio:1;border-radius:50%;overflow:hidden;border:1.5px solid var(--ln)}
+  .it .th img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+  .it .nm{grid-area:nm;min-width:0}
+  .it .nm b{font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .nm .mu{display:none}
+  .it .nm .mob-sum{display:block;font-size:10.5px;color:var(--mu);margin-top:1px}
+  .it .ac{grid-area:ac;margin-left:0;gap:4px}
+  .it .ac button{width:32px;height:32px;border-radius:50%}
+  .it:not(.open) .ac button:not(.chk){display:none}
+  .it:not(.open) .ed,.it:not(.open) .sets-wrap{display:none!important}
+  .it .mob-exp{grid-area:exp;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:transparent;border:1px solid var(--ln);color:var(--mu);cursor:pointer;font-size:14px;padding:0;transition:transform .18s ease,background .18s ease,color .18s ease}
+  .it .mob-exp:hover{border-color:var(--pri);color:var(--pri)}
+  .it.open{grid-template-columns:44px minmax(0,1fr);grid-template-areas:"ph nm exp" "ac ac ac" "ed ed ed" "sets sets sets";gap:6px 10px;padding:12px 10px 14px;margin:8px 0;background:var(--cd);border:1px solid var(--ln);border-radius:16px}
+  .it.open .th{width:44px}
+  .it.open .nm b{font-size:14.5px;white-space:normal}
+  .it.open .mob-exp{background:var(--pri);color:#fff;border-color:var(--pri);transform:rotate(180deg)}
+  .it.open .ac{margin-top:8px;justify-content:flex-start;flex-wrap:wrap}
+  .it.open .nm .mu{display:block;font-size:11px}
+  .it .ed{grid-area:ed}
+  .it .sets-wrap{grid-area:sets}
+  .it.ss-linked{margin-top:0;border-left:0}
+  .it.ss-linked.open{border-left:4px solid var(--acc);border-radius:16px}
+  /* esercizio completato: riga “spenta” come in Hevy */
+  .it.done:not(.open) .nm b{text-decoration:line-through;opacity:.55}
+  .it.done:not(.open) .th{opacity:.45;filter:grayscale(.6)}
+  /* chat PT: più spazio ai messaggi, input sempre raggiungibile */
+  .pt-chat-box{padding:10px}
+  .pt-msgs{max-height:42vh}
+  .pt-in{gap:6px}
+  .pt-in .btn{padding:9px 12px;font-size:13px}
+  .pt-in .chip{padding:8px 10px;font-size:12px}
+  /* log attività e notifiche: righe più leggere */
+  .log-item{padding:8px 10px}
+  .hist-item{padding:9px 10px;font-size:12.5px;flex-wrap:wrap}
+}
+@media (max-width:560px){
+  .it{grid-template-columns:34px minmax(0,1fr) auto auto}
+  .it .th{width:34px}
+  .it.open{grid-template-columns:40px minmax(0,1fr)}
+  .it.open .th{width:40px}
+  .day-actions{grid-template-columns:1fr 1fr}
+  .kpi-row{grid-template-columns:1fr 1fr}
+}
+
+/* ============================================================
+   v30 — BARRA DI SCELTA VISTA (Area privata / Condivisione)
+   Visibile SOLO ai ruoli coach e allenato, in cima al sito prima delle
+   dashboard. Vista privata = tutto il sito come un utente individuale;
+   vista condivisione = dashboard comunicativa + sezioni 1-8 + progressi
+   + normative.
+   ============================================================ */
+#mode-dash{padding:16px 0 0}
+.mode-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:12px 16px}
+.mode-bar .mode-lab{font-weight:800;font-size:14px;color:var(--pri)}
+.mode-btn{padding:8px 16px;font-size:13.5px;border-radius:999px}
+.mode-btn.on{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:800;box-shadow:0 2px 10px rgba(43,63,240,.22)}
+.mode-hint{font-size:12.5px;flex-basis:100%}
+@media (max-width:640px){
+  .mode-bar{padding:10px 12px;gap:8px}
+  .mode-btn{padding:7px 13px;font-size:12.5px;flex:1 1 auto;text-align:center}
+}
